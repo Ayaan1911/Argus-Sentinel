@@ -52,29 +52,31 @@ curl -X POST http://localhost:8000/api/v1/scans/ \
 
 `db` and `redis` are not exposed to the host — only `api` (8000), `frontend` (5173), and the `juice-shop` target container (3000) publish ports.
 
-The two commands above (`scripts/setup.sh`, then `docker compose up`) are how you see Argus Sentinel running — it's self-hosted by design, so there's no hosted instance to visit. Everything below is captured from a real local stack.
+The two commands above (`scripts/setup.sh`, then `docker compose up`) are how you see Argus Sentinel running — it's self-hosted by design, so there's no hosted instance to visit. The captures below come from an ephemeral Ubuntu GitHub Actions runner running this Compose stack and the bundled Juice Shop target.
 
 ## See It Run
 
-A real scan, recorded end to end: target submitted, the pipeline runs, and the finished Scan Detail page comes back with per-tool results and scored findings. (Per-tool `stage_status` is written when the pipeline finishes, so the stage pills appear on completion rather than ticking over one by one.)
+The current editorial interface, followed by three frames captured during one real scan: target submission, the pending report, and the completed report. The GIF is a sequence of screenshots rather than a continuous recording. Per-tool status appears when the pipeline finishes.
 
-The recordings below document real scanner output and interactions. They show the earlier visual theme; the current interface uses the editorial design across every route.
+![Current Argus Sentinel editorial landing page](docs/screenshots/landing.jpg)
 
-![Recording of submitting a juice-shop scan, the in-progress view, and the completed Scan Detail page](docs/screenshots/scan-flow.gif)
+![Three-frame sequence showing a Juice Shop scan being submitted, pending, and completed](docs/screenshots/scan-flow.gif)
+
+![Completed Juice Shop report with status for all four scanners and three scored findings](docs/screenshots/scan-detail.jpg)
 
 ### Scan-history diffing
 
-Two real scans of `scanme.nmap.org`, compared: two ports/checks that newly appeared, five that were resolved, and two whose risk score changed between runs (`0.0 → 2.0`).
+Two real scans of the bundled `juice-shop` target, compared: zero new findings, one absent from the second run, zero changed scores, and two unchanged findings. "Resolved" in the comparison means the scanner did not see that finding again; it does not by itself prove remediation.
 
-![Scan comparison view showing 2 new, 5 resolved, and 2 changed findings between two real scans of scanme.nmap.org](docs/screenshots/scan-diff.jpg)
+![Scan comparison showing one finding absent from the second Juice Shop scan and two unchanged findings](docs/screenshots/scan-diff.jpg)
 
 ### Why this risk score + audience-specific guidance
 
-A real finding from a real scan of `scanme.nmap.org`: SSH on port 22, OpenSSH 6.6.1 with password auth enabled. Base score 7.0, then five reasoning modifiers from what nmap actually reported, plus the `internet_facing_ssh_weak_auth` correlation rule (+2.5). The total is +8.5, so the final score is capped at 10.0 CRITICAL. It's shown as a **Student** (left) and as a **Pentester** (right): the score and evidence stay fixed, and the guidance changes for who's reading.
+A real live-host finding from the bundled Juice Shop scan, scored 3.0 LOW. The same evidence and score appear for a **Student** (left) and a **Pentester** (right); the guidance changes with the selected audience.
 
 <p>
-  <img src="docs/screenshots/persona-student.jpg" width="49%" alt="Finding Detail for SSH on port 22 with the Student persona selected: a plain-language explanation">
-  <img src="docs/screenshots/persona-pentester.jpg" width="49%" alt="The same finding with the Pentester persona selected: offensive testing guidance">
+  <img src="docs/screenshots/persona-student.jpg" width="49%" alt="Juice Shop live-host finding with the Student persona selected and plain-language guidance">
+  <img src="docs/screenshots/persona-pentester.jpg" width="49%" alt="The same Juice Shop finding with the Pentester persona selected and testing guidance">
 </p>
 
 ## Why Self-Hosted, Not a Hosted Service

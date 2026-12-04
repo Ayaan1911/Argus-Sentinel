@@ -17,7 +17,6 @@ services:
     networks: [private]
     volumes: !override
       - ./argus-intelligence:/argus-intelligence:ro
-      - nuclei_templates:/root/nuclei-templates
     environment:
       DEMO_MODE: "true"
       ENVIRONMENT: production
@@ -27,7 +26,6 @@ services:
     networks: [private, web]
     volumes: !override
       - ./argus-intelligence:/argus-intelligence:ro
-      - nuclei_templates:/root/nuclei-templates
     environment:
       DEMO_MODE: "true"
       DEMO_API_KEY: ${DEMO_API_KEY:-argus-public-demo-2026}
