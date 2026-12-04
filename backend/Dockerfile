@@ -25,8 +25,7 @@ RUN rm -f /usr/local/bin/nuclei && \
     rm /tmp/nuclei.zip && \
     nuclei -version
 
-# Download nuclei templates (no -duc so templates actually download)
-# HOME must be set so nuclei writes to /root/nuclei-templates
+# Build must fail when templates are unavailable; every scan uses this directory.
 RUN git clone --depth 1 https://github.com/projectdiscovery/nuclei-templates.git /root/nuclei-templates && \
     test -n "$(find /root/nuclei-templates -name '*.yaml' -print -quit)"
 
@@ -38,3 +37,4 @@ COPY . .
 RUN chmod +x start.sh
 
 CMD ["sh", "./start.sh"]
+
