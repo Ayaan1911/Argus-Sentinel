@@ -1,4 +1,5 @@
 fastapi
+opentelemetry-api==1.45.2  # FastAPI 0.165 passes positional args to get_logger; 1.46 changed its signature
 uvicorn[standard]
 sqlalchemy[asyncio]
 asyncpg
