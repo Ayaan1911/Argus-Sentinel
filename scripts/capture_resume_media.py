@@ -1,5 +1,6 @@
 """Capture current UI from real Juice Shop scans for README evidence."""
 import json
+import re
 import time
 import urllib.request
 from pathlib import Path
@@ -57,7 +58,7 @@ def main():
         page.locator("#scan-target").fill("juice-shop")
         shot(page, "scan-form.jpg")
         page.get_by_role("button", name="Launch scan").click()
-        page.wait_for_url("**/scan/*")
+        page.wait_for_url(re.compile(r"/scan/[0-9a-f-]{36}$"), timeout=30000)
         first_id = page.url.rsplit("/", 1)[-1]
         page.get_by_text("Scan in Progress").wait_for(timeout=30000)
         shot(page, "scan-progress.jpg")
