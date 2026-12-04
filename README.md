@@ -234,4 +234,3 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for dev environment setup, running tests,
 ## License
 
 MIT — see [LICENSE](LICENSE).
-
