@@ -22,6 +22,9 @@ function StageStatusBar({ stageStatus, findings, summary }) {
         const s = stageStatus[stage];
         const count = summary?.by_type?.[STAGE_TYPE[stage]] ?? findings.filter(f => f.type === STAGE_TYPE[stage]).length;
         const isOk = s.status === 'success';
+        // A stage that succeeded but stopped early (nuclei's host error limit)
+        // must not look identical to a complete run.
+        const pill = s.stopped_early ? 'partial' : isOk ? 'success' : 'failed';
         return (
           <div
             key={stage}
@@ -29,8 +32,10 @@ function StageStatusBar({ stageStatus, findings, summary }) {
             title={s.detail || ''}
           >
             <span className="font-bold uppercase text-textpri">{STAGE_LABELS[stage]}</span>
-            <StatusPill status={isOk ? 'success' : 'failed'}>
-              {isOk ? `${count} found` : `${s.status}${s.detail ? ` (${s.detail})` : ''}`}
+            <StatusPill status={pill}>
+              {s.stopped_early
+                ? `${count} found (stopped early: host error limit reached)`
+                : isOk ? `${count} found` : `${s.status}${s.detail ? ` (${s.detail})` : ''}`}
             </StatusPill>
           </div>
         );

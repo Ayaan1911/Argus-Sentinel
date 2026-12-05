@@ -187,4 +187,26 @@ describe('ScanDetail polling', () => {
     expect(screen.getByText('Port finding 50')).toBeTruthy();
     expect(client.get).toHaveBeenCalledWith(`/findings/scan/${SCAN_ID}?limit=50&offset=50`);
   });
+
+  it('shows a nuclei stage that stopped early as incomplete, not as a plain success', async () => {
+    const stage_status = {
+      nmap: { status: 'success', detail: null },
+      nuclei: { status: 'success', stopped_early: true,
+        detail: '0 found (stopped early: host error limit reached — 4 request errors vs limit 3; sent 273 of 5720 planned requests)' },
+    };
+    client.get.mockImplementation((url) => {
+      if (url.includes('/status')) {
+        const res = statusResponse('completed');
+        return Promise.resolve({ data: { ...res.data, stage_status } });
+      }
+      if (url.includes('/summary')) return Promise.resolve(summaryResponse);
+      return Promise.resolve(emptyFindingsResponse);
+    });
+
+    renderScanDetail();
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+    expect(screen.getByText('0 found (stopped early: host error limit reached)')).toBeTruthy();
+    expect(screen.getByText('0 found')).toBeTruthy(); // nmap: a complete stage keeps the plain label
+  });
 });

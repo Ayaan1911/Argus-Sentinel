@@ -12,11 +12,43 @@ Three things stand between "careful demo" and "secure tool":
 2. **The headline feature, risk scoring, mis-scores every Nuclei vulnerability.** The reasoning engine reads `severity` from the top level of the record, but Nuclei puts it in `info.severity`. Every Nuclei finding (critical, high or low) is stored as **1.0 / informational** with confidence **1.0 / "confirmed"**. This was confirmed against the real parser and a real scan. A test fixture hides the bug by adding a top-level `severity` key that real Nuclei output never has.
 3. **The bundled scanner binaries are 2024-era builds.** They are compiled with Go 1.21 and 1.22 and parse attacker-controlled HTTP, TLS and DNS responses by design. Trivy reports 53 (httpx), 73 (nuclei) and 57 (subfinder) HIGH/CRITICAL issues, including CRITICAL Go `crypto/tls` CVE-2025-68121. The containers also run as root.
 
-**Totals: 39 findings — 0 CRITICAL, 4 HIGH (AS-1, SC-1, DI-1, CL-1), 19 MEDIUM, 16 LOW.**
+**Totals: 39 findings — 0 CRITICAL, 4 HIGH (AS-1, SC-1, DI-1, CL-1), 19 MEDIUM, 16 LOW.** A follow-up pass found one more HIGH that this report missed: AS-16, Nuclei sending active attack payloads. It is now fixed; see "Correction" below.
 
 None of these is a remote unauthenticated compromise of a properly deployed **demo**, so nothing here is rated CRITICAL. However, finding 1 becomes "exploitable now" the moment the default self-hosted stack runs on any network you don't fully trust. Treat it as **urgent before anyone follows the README on a VPS**. The repository itself also lacks basic public-project controls: no branch protection on `main`, Dependabot disabled, and no `SECURITY.md`.
 
 ---
+
+## Correction (2026-12-06, follow-up pass): the scanner was not passive
+
+**What this report got wrong.** This report treated Argus's Nuclei stage as a non-intrusive recon step. The A1 inventory lists `-dr` and `-no-interactsh` as Nuclei's safety controls, and no finding questions what the templates send. That was an assumption. It was never checked against the templates the app's tag filter actually loads, and it was wrong.
+
+**AS-16 [HIGH] `backend/app/scanners/nuclei.py` (the `-tags exposure,misconfig,tech` argv) — Nuclei loaded and sent active attack-payload templates.**
+- **Status: fixed and verified** on this branch in the follow-up pass, with the residuals listed below.
+- **Description:** `-tags` loads every template that carries *any* listed tag. Many exploit templates are also tagged `misconfig` or `exposure`, so they ran on every scan, including the scans of scanme.nmap.org in the two earlier passes of this audit.
+  - Of the 3,302 templates loaded, 93 also carried `sqli`, `xss`, `ssrf`, `rce`, `lfi` or `intrusive` (46 intrusive, 16 rce, 16 lfi, 10 xss, 6 ssrf, 4 sqli; the counts overlap).
+  - Example: `sitemap-sql-injection` sends `POST /sitemap.xml?offset=1;SELECT IF((SLEEP(6)),1,2356)#`.
+  - This contradicts the project's passive-only design, and it is a legal and authorization risk for anyone who points Argus at a host they may recon but not attack.
+- **How confirmed (measured, not assumed):**
+  1. `nuclei -tl` with the app's exact filters in the worker (nuclei v3.3.9, templates v10.5.4) listed 3,302 templates. Grepping each template's `tags:` line found the 93 above.
+  2. The app's exact argv was run against Juice Shop with `-debug-req`, which dumps every request sent, and `-nmhe` so every template really fired. The dump was then searched for payload signatures.
+     - **Before:** 5,679 requests from 2,084 templates, including:
+       - SQLi `SLEEP()`/`UNION SELECT` payloads (`sitemap-sql-injection`)
+       - `<script>` injection probes (`aem-xss-childlist`, `CVE-2007-2449`)
+       - Apache path-traversal exploits (`CVE-2021-41773`, `CVE-2021-42013`)
+       - cloud-metadata open-proxy/SSRF requests (`metadata-service-*`)
+- **Fix applied:**
+  - The argv now passes `-etags` with 16 tags: `intrusive,sqli,xss,ssrf,rce,lfi,oast,redirect,traversal,injection,poisoning,fileupload,file-upload,upload,lfr,metadata`. The tag names were taken from the real template set; `-etags` overrides `-tags` (checked in `nuclei -help`).
+  - The last two tags (`lfr`, `metadata`) were added after the request dump showed traffic that the first 14 tags missed.
+  - `backend/tests/test_scanners.py::test_nuclei_excludes_active_payload_tags` guards the argv.
+- **After the fix:**
+  - `nuclei -tl` lists **3,195** templates (107 fewer). None of them carries an excluded tag.
+  - Request dump: 5,324 requests from 1,990 templates. It contains **zero** SQLi, `<script>` injection, command-injection, JNDI/template-injection or cloud-metadata payloads.
+  - A real scan through the API completed with the new argv (5,695 planned requests, down from 5,720).
+- **Known residuals.** Tags cannot exclude these, because the templates aren't tagged consistently:
+  - **Untagged traversal-style file reads (4 templates):** `CVE-2021-26294`, `ecology-info-leak`, `web-config` (`/../../web.config`) and `prometheus-log` (`;/../`). They are tagged only `exposure`/`misconfig`/`vuln`.
+  - **Single fingerprinting canaries (2 templates):** `waf-detect` sends one `<script>alert(1)</script>` request, and `honeypot-detect` sends one request containing `../etc/passwd` and `updatexml(...)`.
+  - **Header-only checks:** a few CORS and Host-header checks put an `oast.pro` hostname in a header. Interactsh is off, so nothing calls back.
+  - Closing the first two groups needs an explicit `-eid` list or a curated template allowlist. That is not done: it is a maintenance decision for the owner.
 
 ## Part A — Current reality
 

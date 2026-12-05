@@ -262,8 +262,14 @@ def test_correlation_modifier_is_persisted(clean_db):
 
 
 # Real tool output captured from live runs (2026-09-23): the SSH script output
-# and nuclei record are verbatim from a real scanme.nmap.org scan, the
-# redis-info output is verbatim from nmap against an auth-less Redis.
+# is verbatim from a real scanme.nmap.org scan, and the redis-info output is
+# verbatim from nmap against an auth-less Redis. _REAL_NUCLEI_LINE is NOT
+# verbatim: it is a hand-trimmed version of the real
+# apache-mod-negotiation-listing record. Rechecked 2026-12-06 against a fresh
+# capture: host/matched-at were rewritten from scanme.nmap.org to example.com,
+# the "vuln" tag was dropped, and every field except template-id, info.name,
+# info.tags, info.severity, type, host, matched-at and ip was removed. The
+# info.severity nesting is the real shape.
 _REAL_NMAP_XML = """<?xml version="1.0"?>
 <nmaprun><host><status state="up"/>
 <address addr="45.33.32.156" addrtype="ipv4"/>

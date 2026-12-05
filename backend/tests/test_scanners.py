@@ -287,6 +287,79 @@ def test_nuclei_disables_template_redirects():
     assert "-dr" in captured["command"]
 
 
+# Real `-stats -sj` end-of-run lines captured 2026-12-06 against Juice Shop:
+# a complete run (-nmhe) and one that hit the host error limit (-mhe 3).
+_STATS_COMPLETE = ('{"duration":"0:01:51","errors":"28","hosts":"1","matched":"13","percent":"96",'
+                   '"requests":"5511","rps":"49","templates":"3196","total":"5720"}')
+_STATS_STOPPED = ('{"duration":"0:00:06","errors":"4","hosts":"1","matched":"0","percent":"4",'
+                  '"requests":"273","rps":"45","templates":"3196","total":"5720"}')
+
+
+def _run_nuclei(stderr="", demo=False, limit=None, demo_limit=None):
+    import app.scanners.nuclei as nuclei_mod
+    from app.config import settings
+
+    captured = {}
+
+    async def fake_run_subprocess(command, timeout=300, input_bytes=None):
+        captured["command"], captured["timeout"] = command, timeout
+        return "", stderr, {"status": "success", "detail": None}
+
+    with patch.object(nuclei_mod, "run_subprocess", fake_run_subprocess), \
+         patch.object(settings, "DEMO_MODE", demo), \
+         patch.object(settings, "NUCLEI_MAX_HOST_ERROR", limit or settings.NUCLEI_MAX_HOST_ERROR), \
+         patch.object(settings, "NUCLEI_DEMO_MAX_HOST_ERROR", demo_limit or settings.NUCLEI_DEMO_MAX_HOST_ERROR):
+        findings, status = asyncio.run(nuclei_mod.run(["http://example.com"]))
+    return captured, status
+
+
+def _arg(command, flag):
+    return command[command.index(flag) + 1]
+
+
+def test_nuclei_excludes_active_payload_tags():
+    captured, _ = _run_nuclei()
+    excluded = set(_arg(captured["command"], "-etags").split(","))
+    assert {"intrusive", "sqli", "xss", "ssrf", "rce", "lfi"} <= excluded
+    assert _arg(captured["command"], "-tags") == "exposure,misconfig,tech"
+
+
+def test_nuclei_host_error_limit_is_configurable_and_demo_specific():
+    captured, _ = _run_nuclei(limit=123, demo_limit=456)
+    assert _arg(captured["command"], "-mhe") == "123"
+    assert captured["timeout"] == 900
+    captured, _ = _run_nuclei(demo=True, limit=123, demo_limit=456)
+    assert _arg(captured["command"], "-mhe") == "456"
+
+
+def test_nuclei_complete_run_is_plain_success():
+    _, status = _run_nuclei(stderr=_STATS_COMPLETE, limit=500)
+    assert status == {"status": "success", "detail": None}
+
+
+def test_nuclei_host_error_limit_reached_is_reported():
+    _, status = _run_nuclei(stderr="[INF] banner\n" + _STATS_STOPPED, limit=3)
+    assert status["status"] == "success"
+    assert status["stopped_early"] is True
+    assert "stopped early: host error limit reached" in status["detail"]
+    assert "273 of 5720" in status["detail"]
+
+
+def test_nuclei_permanent_skip_below_error_limit_is_reported():
+    # Real 2026-12-06 app-argv run (-mhe 500): only 6 errors, but nuclei marked
+    # juice-shop:3000 "unresponsive permanently" after a refused :8081 probe.
+    stats = ('{"duration":"0:00:09","errors":"6","hosts":"1","matched":"8","percent":"7",'
+             '"requests":"451","rps":"47","templates":"3196","total":"5720"}')
+    _, status = _run_nuclei(stderr=stats, limit=500)
+    assert status.get("stopped_early") is True
+    assert "451 of 5720" in status["detail"]
+
+
+def test_nuclei_without_stats_line_is_plain_success():
+    _, status = _run_nuclei(stderr="", limit=3)
+    assert status == {"status": "success", "detail": None}
+
+
 def test_nmap_port_findings_include_each_host_address():
     from app.scanners import nmap
 

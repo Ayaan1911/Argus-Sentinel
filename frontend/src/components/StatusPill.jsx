@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2, CheckCircle2, XCircle, Clock } from 'lucide-react';
+import { Loader2, CheckCircle2, XCircle, Clock, AlertTriangle } from 'lucide-react';
 
 // Generic process/outcome state pill — scan status, per-tool stage status.
 // Deliberately separate from SeverityBadge: these colors mean "did the
@@ -11,6 +11,7 @@ const CONFIG = {
   running: { label: 'running', className: 'bg-warning/15 text-warning border-warning/40 animate-pulse', Icon: Loader2, spin: true },
   completed: { label: 'completed', className: 'bg-success/15 text-success border-success/40', Icon: CheckCircle2 },
   success: { label: 'success', className: 'bg-success/15 text-success border-success/40', Icon: CheckCircle2 },
+  partial: { label: 'partial', className: 'bg-warning/15 text-warning border-warning/40', Icon: AlertTriangle },
   failed: { label: 'failed', className: 'bg-danger/20 text-danger border-danger/50', Icon: XCircle },
 };
 

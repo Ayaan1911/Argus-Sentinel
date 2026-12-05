@@ -58,19 +58,6 @@ def test_subdomain_gets_guidance():
     assert r["audience_guidance"].get("student"), "student guidance must be populated"
     print(f"  PASS  Subdomain - student: {r['audience_guidance']['student'][:80]}...")
 
-def test_xss_still_uses_specific_vuln_entry():
-    r = p.process({
-        "source": "nuclei", "type": "vulnerability",
-        "title": "Reflected Cross-Site Scripting: http://target.com/search?q=test",
-        "raw_data": {
-            "info": {"name": "Reflected XSS", "severity": "medium", "tags": ["xss", "rxss"]},
-        }
-    }, "test", "developer")
-    assert "xss" in r["technical_impact"].lower() or "script" in r["technical_impact"].lower(), \
-        f"XSS should use xss.json, got: {r['technical_impact']}"
-    assert r["audience_guidance"].get("developer"), "developer guidance must be populated"
-    print(f"  PASS  XSS uses specific vuln entry: {r['technical_impact'][:60]}...")
-
 if __name__ == "__main__":
     print("\n=== Fallback Guidance Tests ===\n")
     tests = [
@@ -78,7 +65,6 @@ if __name__ == "__main__":
         test_tcpwrapped_port_gets_fallback_guidance,
         test_ssh_still_uses_specific_entry,
         test_subdomain_gets_guidance,
-        test_xss_still_uses_specific_vuln_entry,
     ]
     passed = failed = 0
     for t in tests:

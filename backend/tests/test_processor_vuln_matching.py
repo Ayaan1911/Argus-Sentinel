@@ -1,7 +1,7 @@
 """
 Test: processor correctly matches nuclei findings to Intelligence Library entries
 via tag-based lookup — verifying the full chain:
-  nuclei finding (tagged xss/sqli/ssrf) → processor → kb_entry → reasoning + audience guidance
+  nuclei finding (tagged) → processor → kb_entry → reasoning + audience guidance
 """
 import sys
 import os
@@ -12,102 +12,27 @@ from app.scanners.processor import FindingProcessor
 
 processor = FindingProcessor()
 
-# --- XSS finding (tag: xss) ---
-def test_xss_finding_matches_intelligence_library():
-    raw = {
-        "source": "nuclei",
-        "type": "vulnerability",
-        "title": "Reflected Cross-Site Scripting: http://juice-shop:3000/search?q=test",
-        "raw_data": {
-            "info": {
-                "name": "Reflected Cross-Site Scripting",
-                "severity": "medium",
-                "tags": ["xss", "rxss", "dast", "vuln"],
-            },
-            "matched-at": "http://juice-shop:3000/search?q=test",
-        }
-    }
-    result = processor.process(raw, scan_id="test-scan-1", audience="student")
-
-    # Intelligence Library should have been matched
-    assert result["technical_impact"] != "Unknown", (
-        "Expected XSS Intelligence Library entry to populate technical_impact"
-    )
-    # Audience guidance should be populated
-    assert result["audience_guidance"].get("student"), (
-        f"Expected student audience guidance for XSS, got: {result['audience_guidance']}"
-    )
-    # Attack patterns from the library
-    assert len(result["attack_patterns"]) > 0, "Expected XSS attack patterns from Intelligence Library"
-    # Recommended actions
-    assert len(result["recommended_actions"]) > 0, "Expected XSS recommended actions"
-    # Reasoning breakdown should exist
-    assert len(result["reasoning_breakdown"]) > 0
-
-    print(f"  ✓ XSS matched: technical_impact='{result['technical_impact'][:60]}...'")
-    print(f"  ✓ student guidance: '{result['audience_guidance']['student'][:80]}...'")
-    print(f"  ✓ attack_patterns: {result['attack_patterns']}")
-    print(f"  ✓ risk_score: {result['final_risk_score']} ({result['severity']})")
-    print(f"  ✓ reasoning: {[s['label'] for s in result['reasoning_breakdown']]}")
+# --- Mismapping regressions (2026-12-06). Real template names/tags from
+# nuclei-templates v10.5.4: passive tech detections that used to pick up
+# attack-class guidance — "sql" tag -> SQL injection entry (since removed),
+# and the "rce" title keyword substring-matching "commerce". ---
+def test_sql_client_detection_does_not_get_sqli_guidance():
+    raw_data = {"info": {"name": "Elasticsearch - SQL Client Detection", "severity": "info",
+                         "tags": ["elasticsearch", "tech", "sql", "discovery"]}}
+    entry = processor._match_vuln_entry(raw_data, "Elasticsearch - SQL Client Detection: http://t")
+    assert entry is None or "sql injection" not in str(entry.get("service", "")).lower()
 
 
-# --- SQLi finding (tag: sqli) ---
-def test_sqli_finding_matches_intelligence_library():
-    raw = {
-        "source": "nuclei",
-        "type": "vulnerability",
-        "title": "Error based SQL Injection: http://juice-shop:3000/'",
-        "raw_data": {
-            "info": {
-                "name": "Error based SQL Injection",
-                "severity": "critical",
-                "tags": ["sqli", "error", "dast", "vuln"],
-            },
-            "matched-at": "http://juice-shop:3000/'",
-        }
-    }
-    result = processor.process(raw, scan_id="test-scan-2", audience="bug_bounty_hunter")
-
-    assert result["technical_impact"] != "Unknown", (
-        "Expected SQL Injection Intelligence Library entry to populate technical_impact"
-    )
-    assert result["audience_guidance"].get("bug_bounty_hunter"), (
-        f"Expected bug_bounty_hunter guidance for SQLi, got: {result['audience_guidance']}"
-    )
-    assert len(result["attack_patterns"]) > 0
-
-    print(f"  ✓ SQLi matched: technical_impact='{result['technical_impact'][:60]}...'")
-    print(f"  ✓ bug_bounty_hunter guidance: '{result['audience_guidance']['bug_bounty_hunter'][:80]}...'")
-    print(f"  ✓ risk_score: {result['final_risk_score']} ({result['severity']})")
+def test_commerce_detection_does_not_match_rce():
+    raw_data = {"info": {"name": "WooCommerce Detection", "severity": "info",
+                         "tags": ["tech", "wordpress", "wp-plugin", "top-100", "top-200", "discovery"]}}
+    entry = processor._match_vuln_entry(raw_data, "WooCommerce Detection: http://t")
+    assert entry is None
 
 
-# --- SSRF finding (tag: ssrf) ---
-def test_ssrf_finding_matches_intelligence_library():
-    raw = {
-        "source": "nuclei",
-        "type": "vulnerability",
-        "title": "Blind SSRF: http://juice-shop:3000/api/Products/1",
-        "raw_data": {
-            "info": {
-                "name": "Blind SSRF",
-                "severity": "high",
-                "tags": ["ssrf", "dast", "oast", "vuln"],
-            },
-            "matched-at": "http://juice-shop:3000/api/Products/1",
-        }
-    }
-    result = processor.process(raw, scan_id="test-scan-3", audience="pentester")
-
-    assert result["technical_impact"] != "Unknown", (
-        "Expected SSRF Intelligence Library entry to populate technical_impact"
-    )
-    assert result["audience_guidance"].get("pentester"), (
-        f"Expected pentester guidance for SSRF, got: {result['audience_guidance']}"
-    )
-
-    print(f"  ✓ SSRF matched: technical_impact='{result['technical_impact'][:60]}...'")
-    print(f"  ✓ pentester guidance: '{result['audience_guidance']['pentester'][:80]}...'")
-    print(f"  ✓ risk_score: {result['final_risk_score']} ({result['severity']})")
+def test_real_rce_title_still_matches_rce_entry():
+    entry = processor._match_vuln_entry({"info": {"tags": []}}, "Foo - Remote Code Execution: http://t")
+    assert entry is not None and "remote code execution" in entry.get("title_keywords", [])
 
 
 # --- Previously-orphaned entries (added nuclei_tags/title_keywords this
@@ -241,9 +166,9 @@ if __name__ == "__main__":
     print("\n=== Processor Intelligence Library Matching Tests ===\n")
 
     tests = [
-        test_xss_finding_matches_intelligence_library,
-        test_sqli_finding_matches_intelligence_library,
-        test_ssrf_finding_matches_intelligence_library,
+        test_sql_client_detection_does_not_get_sqli_guidance,
+        test_commerce_detection_does_not_match_rce,
+        test_real_rce_title_still_matches_rce_entry,
         test_unmatched_finding_returns_base_result,
     ]
 
