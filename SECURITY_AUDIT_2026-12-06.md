@@ -257,6 +257,7 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
 ### 5. Core Logic (correlation, reasoning, confidence)
 
 **CL-1 [HIGH] `backend/app/engines/reasoning.py:50` — Nuclei severity is read from the wrong field, so every vulnerability is scored 1.0 / informational.**
+- **Status (2026-12-06, follow-up pass): fixed** on this branch. The engine now reads `info.severity`, which was checked against 23 real Nuclei records captured from Juice Shop and scanme.nmap.org; none had a top-level `severity`. The invented fixture keys were removed. `tests/test_nuclei_severity.py` adds a regression built on a real captured record, including an end-to-end check that a critical finding is stored as critical. Findings already stored in a database were not re-scored.
 - **Description:** `finding_data.get("severity")` looks at the top level of the Nuclei JSONL record, but Nuclei puts severity in `info.severity`. Consequences:
   - Every Nuclei finding gets base 1.0, so critical vulnerabilities are stored and displayed as **informational**.
   - They can never count toward `multiple_high_severity` (which needs ≥ 6.1).

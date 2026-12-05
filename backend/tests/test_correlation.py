@@ -5,8 +5,8 @@ def test_open_database_no_auth_triggers():
     engine = CorrelationEngine()
     findings = [
         {
-            "type": "service",
-            "title": "Redis Server",
+            "type": "port",
+            "title": "Port 6379/tcp: redis",
             "raw_data": {"port": 6379, "no_authentication": True},
             "risk_score": 5.0,
             "reasoning_breakdown": []
@@ -15,7 +15,7 @@ def test_open_database_no_auth_triggers():
     result = engine.correlate(findings)
     assert len(result.correlations_found) == 1
     assert result.correlations_found[0].rule_name == "open_database_no_auth"
-    assert "Redis Server" in result.amplified_findings
+    assert "Port 6379/tcp: redis" in result.amplified_findings
     
     updated = engine.apply_modifiers(findings, result)
     assert updated[0]["final_risk_score"] == 8.0
@@ -25,8 +25,8 @@ def test_ssh_weak_auth_triggers():
     engine = CorrelationEngine()
     findings = [
         {
-            "type": "service",
-            "title": "SSH Server",
+            "type": "port",
+            "title": "Port 22/tcp: ssh",
             "raw_data": {"port": 22, "internet_facing": True, "password_auth_enabled": True},
             "risk_score": 4.0,
             "reasoning_breakdown": []
@@ -41,9 +41,9 @@ def test_ssh_weak_auth_triggers():
 def test_multiple_high_severity_triggers():
     engine = CorrelationEngine()
     findings = [
-        {"type": "vuln", "title": "Vuln 1", "risk_score": 7.0, "raw_data": {}, "reasoning_breakdown": []},
-        {"type": "vuln", "title": "Vuln 2", "risk_score": 8.0, "raw_data": {}, "reasoning_breakdown": []},
-        {"type": "vuln", "title": "Vuln 3", "risk_score": 6.5, "raw_data": {}, "reasoning_breakdown": []}
+        {"type": "vulnerability", "title": "Vuln 1", "risk_score": 7.0, "raw_data": {}, "reasoning_breakdown": []},
+        {"type": "vulnerability", "title": "Vuln 2", "risk_score": 8.0, "raw_data": {}, "reasoning_breakdown": []},
+        {"type": "vulnerability", "title": "Vuln 3", "risk_score": 6.5, "raw_data": {}, "reasoning_breakdown": []}
     ]
     result = engine.correlate(findings)
     assert any(c.rule_name == "multiple_high_severity" for c in result.correlations_found)
@@ -132,8 +132,8 @@ def test_no_false_correlations():
     engine = CorrelationEngine()
     findings = [
         {
-            "type": "service",
-            "title": "Safe Service",
+            "type": "port",
+            "title": "Port 443/tcp: https",
             "raw_data": {"port": 443},
             "risk_score": 2.0,
             "reasoning_breakdown": []

@@ -64,7 +64,6 @@ def test_xss_still_uses_specific_vuln_entry():
         "title": "Reflected Cross-Site Scripting: http://target.com/search?q=test",
         "raw_data": {
             "info": {"name": "Reflected XSS", "severity": "medium", "tags": ["xss", "rxss"]},
-            "severity": "medium"
         }
     }, "test", "developer")
     assert "xss" in r["technical_impact"].lower() or "script" in r["technical_impact"].lower(), \

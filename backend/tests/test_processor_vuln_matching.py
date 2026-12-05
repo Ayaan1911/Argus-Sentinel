@@ -24,7 +24,6 @@ def test_xss_finding_matches_intelligence_library():
                 "severity": "medium",
                 "tags": ["xss", "rxss", "dast", "vuln"],
             },
-            "severity": "medium",
             "matched-at": "http://juice-shop:3000/search?q=test",
         }
     }
@@ -64,7 +63,6 @@ def test_sqli_finding_matches_intelligence_library():
                 "severity": "critical",
                 "tags": ["sqli", "error", "dast", "vuln"],
             },
-            "severity": "critical",
             "matched-at": "http://juice-shop:3000/'",
         }
     }
@@ -95,7 +93,6 @@ def test_ssrf_finding_matches_intelligence_library():
                 "severity": "high",
                 "tags": ["ssrf", "dast", "oast", "vuln"],
             },
-            "severity": "high",
             "matched-at": "http://juice-shop:3000/api/Products/1",
         }
     }
@@ -124,7 +121,6 @@ def test_missing_security_headers_now_matches():
         "raw_data": {
             "info": {"name": "HTTP Missing Security Headers", "severity": "info",
                       "tags": ["misconfig", "headers", "generic"]},
-            "severity": "info",
         }
     }
     result = processor.process(raw, scan_id="test-scan-headers", audience="developer")
@@ -140,7 +136,6 @@ def test_exposed_api_docs_now_matches():
         "raw_data": {
             "info": {"name": "Public Swagger API - Detect", "severity": "info",
                       "tags": ["swagger", "exposure"]},
-            "severity": "info",
         }
     }
     result = processor.process(raw, scan_id="test-scan-swagger", audience="developer")
@@ -156,7 +151,6 @@ def test_exposed_git_matches():
         "title": "Git Config File - Detect: http://example.com/.git/config",
         "raw_data": {
             "info": {"name": "Git Config File", "severity": "medium", "tags": ["git", "exposure"]},
-            "severity": "medium",
         }
     }
     result = processor.process(raw, scan_id="test-scan-git", audience="pentester")
@@ -171,7 +165,6 @@ def test_exposed_env_matches():
         "title": "Environment File Exposure: http://example.com/.env",
         "raw_data": {
             "info": {"name": "Environment File Exposure", "severity": "critical", "tags": ["exposure", "env"]},
-            "severity": "critical",
         }
     }
     result = processor.process(raw, scan_id="test-scan-env", audience="security_team")
@@ -186,7 +179,6 @@ def test_default_credentials_matches():
         "title": "Generic Default Login",
         "raw_data": {
             "info": {"name": "Generic Default Login", "severity": "critical", "tags": ["default-login"]},
-            "severity": "critical",
         }
     }
     result = processor.process(raw, scan_id="test-scan-creds", audience="student")
@@ -200,7 +192,6 @@ def test_exposed_cicd_config_matches():
         "title": "Exposed GitLab CI Config: http://example.com/.gitlab-ci.yml",
         "raw_data": {
             "info": {"name": "Exposed GitLab CI Config", "severity": "low", "tags": ["exposure", "ci"]},
-            "severity": "low",
         }
     }
     result = processor.process(raw, scan_id="test-scan-cicd", audience="developer")
@@ -217,7 +208,6 @@ def test_ambiguous_generic_tag_prefers_more_specific_entry():
         "title": "Some Config Exposure",
         "raw_data": {
             "info": {"name": "Some Config Exposure", "severity": "low", "tags": ["exposure", "git", "config"]},
-            "severity": "low",
         }
     }
     result = processor.process(raw, scan_id="test-scan-ambiguous", audience="student")
@@ -236,7 +226,6 @@ def test_unmatched_finding_returns_base_result():
                 "severity": "info",
                 "tags": ["tech", "discovery"],
             },
-            "severity": "info",
             "matched-at": "http://juice-shop:3000",
         }
     }

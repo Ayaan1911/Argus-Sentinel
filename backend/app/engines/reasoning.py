@@ -47,8 +47,10 @@ class ReasoningEngine:
                 modifiers.append(ReasoningStep("Key-Based Auth", -1.0, "Strong key-based authentication is enforced."))
 
         elif finding_type == "vulnerability":
-            severity = finding_data.get("severity", "informational").lower()
-            sev_map = {"critical": 9.0, "high": 7.0, "medium": 5.0, "low": 3.0, "informational": 1.0}
+            # Nuclei JSONL nests severity under "info" (verified against real
+            # captured output); there is no top-level "severity" key.
+            severity = str((finding_data.get("info") or {}).get("severity") or "info").lower()
+            sev_map = {"critical": 9.0, "high": 7.0, "medium": 5.0, "low": 3.0, "info": 1.0, "informational": 1.0}
             base_score = sev_map.get(severity, 1.0)
             
             if finding_data.get("publicly_exploitable"):
