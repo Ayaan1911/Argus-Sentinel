@@ -295,9 +295,8 @@ _STATS_STOPPED = ('{"duration":"0:00:06","errors":"4","hosts":"1","matched":"0",
                   '"requests":"273","rps":"45","templates":"3196","total":"5720"}')
 
 
-def _run_nuclei(stderr="", demo=False, limit=None, demo_limit=None):
+def _run_nuclei(stderr=""):
     import app.scanners.nuclei as nuclei_mod
-    from app.config import settings
 
     captured = {}
 
@@ -305,10 +304,7 @@ def _run_nuclei(stderr="", demo=False, limit=None, demo_limit=None):
         captured["command"], captured["timeout"] = command, timeout
         return "", stderr, {"status": "success", "detail": None}
 
-    with patch.object(nuclei_mod, "run_subprocess", fake_run_subprocess), \
-         patch.object(settings, "DEMO_MODE", demo), \
-         patch.object(settings, "NUCLEI_MAX_HOST_ERROR", limit or settings.NUCLEI_MAX_HOST_ERROR), \
-         patch.object(settings, "NUCLEI_DEMO_MAX_HOST_ERROR", demo_limit or settings.NUCLEI_DEMO_MAX_HOST_ERROR):
+    with patch.object(nuclei_mod, "run_subprocess", fake_run_subprocess):
         findings, status = asyncio.run(nuclei_mod.run(["http://example.com"]))
     return captured, status
 
@@ -324,21 +320,28 @@ def test_nuclei_excludes_active_payload_tags():
     assert _arg(captured["command"], "-tags") == "exposure,misconfig,tech"
 
 
-def test_nuclei_host_error_limit_is_configurable_and_demo_specific():
-    captured, _ = _run_nuclei(limit=123, demo_limit=456)
-    assert _arg(captured["command"], "-mhe") == "123"
+def test_nuclei_excludes_attack_shaped_template_ids():
+    captured, _ = _run_nuclei()
+    excluded = set(_arg(captured["command"], "-eid").split(","))
+    assert excluded == {"CVE-2021-26294", "ecology-info-leak", "web-config",
+                        "prometheus-log", "waf-detect", "honeypot-detect"}
+
+
+def test_nuclei_disables_host_skipping_with_timeout_backstop():
+    # v3.3.9 drops a whole target on one refused connection to another port.
+    captured, _ = _run_nuclei()
+    assert "-nmhe" in captured["command"]
+    assert "-mhe" not in captured["command"]
     assert captured["timeout"] == 900
-    captured, _ = _run_nuclei(demo=True, limit=123, demo_limit=456)
-    assert _arg(captured["command"], "-mhe") == "456"
 
 
 def test_nuclei_complete_run_is_plain_success():
-    _, status = _run_nuclei(stderr=_STATS_COMPLETE, limit=500)
+    _, status = _run_nuclei(stderr=_STATS_COMPLETE)
     assert status == {"status": "success", "detail": None}
 
 
 def test_nuclei_host_error_limit_reached_is_reported():
-    _, status = _run_nuclei(stderr="[INF] banner\n" + _STATS_STOPPED, limit=3)
+    _, status = _run_nuclei(stderr="[INF] banner\n" + _STATS_STOPPED)
     assert status["status"] == "success"
     assert status["stopped_early"] is True
     assert "stopped early: host error limit reached" in status["detail"]
@@ -346,17 +349,18 @@ def test_nuclei_host_error_limit_reached_is_reported():
 
 
 def test_nuclei_permanent_skip_below_error_limit_is_reported():
-    # Real 2026-12-06 app-argv run (-mhe 500): only 6 errors, but nuclei marked
-    # juice-shop:3000 "unresponsive permanently" after a refused :8081 probe.
+    # Real 2026-12-06 app-argv run from before -nmhe (-mhe 500): only 6 errors,
+    # but nuclei marked juice-shop:3000 "unresponsive permanently" after a
+    # refused :8081 probe. Kept as the safety-net case.
     stats = ('{"duration":"0:00:09","errors":"6","hosts":"1","matched":"8","percent":"7",'
              '"requests":"451","rps":"47","templates":"3196","total":"5720"}')
-    _, status = _run_nuclei(stderr=stats, limit=500)
+    _, status = _run_nuclei(stderr=stats)
     assert status.get("stopped_early") is True
     assert "451 of 5720" in status["detail"]
 
 
 def test_nuclei_without_stats_line_is_plain_success():
-    _, status = _run_nuclei(stderr="", limit=3)
+    _, status = _run_nuclei(stderr="")
     assert status == {"status": "success", "detail": None}
 
 

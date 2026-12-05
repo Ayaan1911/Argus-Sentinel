@@ -45,6 +45,6 @@ export const DIFF_EXAMPLE = {
 };
 
 // Count verified against the intelligence loader when this example was made.
-export const INTELLIGENCE_TOTAL = 48;
+export const INTELLIGENCE_TOTAL = 46;
 export const GITHUB_URL = 'https://github.com/Ayaan1911/Argus-Sentinel';
 export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';

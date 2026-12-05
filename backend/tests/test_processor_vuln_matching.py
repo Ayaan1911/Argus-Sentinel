@@ -15,7 +15,7 @@ processor = FindingProcessor()
 # --- Mismapping regressions (2026-12-06). Real template names/tags from
 # nuclei-templates v10.5.4: passive tech detections that used to pick up
 # attack-class guidance — "sql" tag -> SQL injection entry (since removed),
-# and the "rce" title keyword substring-matching "commerce". ---
+# and the "rce" title keyword substring-matching "commerce" (entry since removed). ---
 def test_sql_client_detection_does_not_get_sqli_guidance():
     raw_data = {"info": {"name": "Elasticsearch - SQL Client Detection", "severity": "info",
                          "tags": ["elasticsearch", "tech", "sql", "discovery"]}}
@@ -28,11 +28,6 @@ def test_commerce_detection_does_not_match_rce():
                          "tags": ["tech", "wordpress", "wp-plugin", "top-100", "top-200", "discovery"]}}
     entry = processor._match_vuln_entry(raw_data, "WooCommerce Detection: http://t")
     assert entry is None
-
-
-def test_real_rce_title_still_matches_rce_entry():
-    entry = processor._match_vuln_entry({"info": {"tags": []}}, "Foo - Remote Code Execution: http://t")
-    assert entry is not None and "remote code execution" in entry.get("title_keywords", [])
 
 
 # --- Previously-orphaned entries (added nuclei_tags/title_keywords this
@@ -168,7 +163,6 @@ if __name__ == "__main__":
     tests = [
         test_sql_client_detection_does_not_get_sqli_guidance,
         test_commerce_detection_does_not_match_rce,
-        test_real_rce_title_still_matches_rce_entry,
         test_unmatched_finding_returns_base_result,
     ]
 

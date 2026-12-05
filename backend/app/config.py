@@ -1,4 +1,3 @@
-from pydantic import Field
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
@@ -16,18 +15,6 @@ class Settings(BaseSettings):
     DEMO_MODE: bool = False
     DEMO_API_KEY: str = "change-me-in-production"
     DEMO_SCAN_DAILY_LIMIT: int = 500
-
-    # nuclei -mhe: request errors on one host before nuclei silently skips
-    # its remaining templates. nuclei's own default (30) was exceeded by every
-    # complete run measured on 2026-12-06: scanme.nmap.org produced 400 errors
-    # and Juice Shop 28-33. 500 clears the internet-host case. The demo only
-    # scans the bundled Juice Shop, which is rate-limited and pruned, so it
-    # gets a looser bound that still stops a runaway scan. Not covered by this
-    # limit: nuclei v3.3.9 also drops a host on its first "connection refused"
-    # on any port, whatever -mhe is. scanners/nuclei.py reports that case as
-    # "stopped early".
-    NUCLEI_MAX_HOST_ERROR: int = Field(default=500, ge=1)
-    NUCLEI_DEMO_MAX_HOST_ERROR: int = Field(default=1000, ge=1)
 
     class Config:
         env_file = ".env"

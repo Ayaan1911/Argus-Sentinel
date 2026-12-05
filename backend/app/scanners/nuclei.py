@@ -1,7 +1,6 @@
 import json
 import logging
 
-from app.config import settings
 from app.scanners.utils import normalize_target, run_subprocess
 
 logger = logging.getLogger(__name__)
@@ -20,13 +19,18 @@ EXCLUDE_TAGS = ",".join([
     "lfr", "metadata",
 ])
 
+# Attack-shaped by behavior although their tags miss it (seen in the same
+# request dump): file reads via ../ paths and two one-request canaries
+# (waf-detect sends <script>alert(1)</script>, honeypot-detect sends
+# ../etc/passwd + updatexml()).
+EXCLUDE_IDS = ",".join([
+    "CVE-2021-26294", "ecology-info-leak", "web-config", "prometheus-log",
+    "waf-detect", "honeypot-detect",
+])
+
 # Complete runs took up to ~450 s (scanme.nmap.org, 2026-12-06), so 900 s
 # gives 2x headroom while keeping the stage bounded.
 TIMEOUT_SECONDS = 900
-
-
-def _max_host_error() -> int:
-    return settings.NUCLEI_DEMO_MAX_HOST_ERROR if settings.DEMO_MODE else settings.NUCLEI_MAX_HOST_ERROR
 
 
 def _final_stats(stderr: str) -> dict | None:
@@ -51,10 +55,8 @@ COMPLETE_RUN_MIN_RATIO = 0.9
 
 def _early_exit_status(stats: dict | None, found: int) -> dict | None:
     """nuclei exits 0 after dropping a host from its scan, and says so only
-    with -v. That happens in two ways: the -mhe error count, and (v3.3.9) the
-    first "connection refused" on ANY port of the host, e.g. a template
-    probing :8081 when the target is :3000. The second ignores -mhe. Both
-    leave most planned requests unsent, so compare sent vs planned."""
+    with -v. -nmhe should stop that from happening; this is the safety net in
+    case a run still ends with most planned requests unsent."""
     try:
         sent, planned = int(stats["requests"]), int(stats["total"])
     except (TypeError, KeyError, ValueError):
@@ -76,7 +78,6 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
     targets = [t if "://" in t else normalize_target(t) for t in targets]
     logger.info(f"Starting nuclei scan for {len(targets)} target(s)")
 
-    max_host_error = _max_host_error()
     command = ["/usr/local/bin/nuclei"]
     for t in targets:
         command += ["-u", t]
@@ -85,6 +86,7 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
         "-severity", "info,low,medium,high,critical",
         "-tags", "exposure,misconfig,tech",
         "-etags", EXCLUDE_TAGS,
+        "-eid", EXCLUDE_IDS,
         "-t", "/root/nuclei-templates",
         # Anti-bot: spoof a real browser so WAF/CDN fingerprinting doesn't block us
         "-H", "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
@@ -99,7 +101,12 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
         "-dr",  # templates cannot redirect the worker outside the validated scope
         # Skip update check at runtime
         "-duc",
-        "-mhe", str(max_host_error),
+        # No host skipping. v3.3.9 drops the whole target on the first
+        # "connection refused" to ANY port of the host (e.g. a template probing
+        # :8081 ends the :3000 scan), whatever -mhe is. The stage timeout is
+        # the backstop instead. Re-evaluate a per-host cap after the scanner
+        # upgrade (audit SC-1).
+        "-nmhe",
         # End-of-run totals as JSON on stderr (stdout stays pure findings JSONL);
         # the long interval means effectively only the final line is printed.
         "-stats", "-sj", "-si", "3600",

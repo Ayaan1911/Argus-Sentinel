@@ -10,7 +10,7 @@ This file is read automatically by Claude Code at the start of every session in 
 
 ## 1. Project Overview
 
-Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user submits a target domain, the backend runs subfinder, httpx, nmap, and nuclei against it, and a custom correlation/reasoning engine turns raw scanner output into risk-scored findings with audience-specific guidance (drawing on a 48-entry JSON intelligence library of known services, technologies, and vulnerabilities). It's built to be a genuinely usable local recon tool — for authorized testing of owned/permitted targets, with a bundled juice-shop container as the default safe local target — not a toy demo.
+Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user submits a target domain, the backend runs subfinder, httpx, nmap, and nuclei against it, and a custom correlation/reasoning engine turns raw scanner output into risk-scored findings with audience-specific guidance (drawing on a 46-entry JSON intelligence library of known services, technologies, and vulnerabilities). It's built to be a genuinely usable local recon tool — for authorized testing of owned/permitted targets, with a bundled juice-shop container as the default safe local target — not a toy demo.
 
 ## 2. Tech Stack
 
@@ -25,7 +25,7 @@ Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user 
 - `routers/` — FastAPI route handlers: `scans.py`, `findings.py`, `intelligence.py`
 - `scanners/` — one file per external tool: `subfinder.py`, `httpx.py`, `nmap.py`, `nuclei.py`, plus `processor.py` and `utils.py` for shared helpers
 - `engines/` — the scoring system: `reasoning.py`, `correlation.py`, `confidence.py`
-- `intelligence/` — loader reading `argus-intelligence/{services,technologies,vulnerabilities}/*.json` (48 files) into the scoring engine
+- `intelligence/` — loader reading `argus-intelligence/{services,technologies,vulnerabilities}/*.json` (46 files) into the scoring engine
 - `models/`, `schemas/` — SQLAlchemy models and Pydantic schemas
 - `tasks/` — Celery tasks, primarily `scan_tasks.py` which orchestrates the scan pipeline
 

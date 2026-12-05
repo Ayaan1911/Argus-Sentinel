@@ -19,7 +19,7 @@ The landing page, scan workspace, finding details, and intelligence library shar
 - **Scan-history diffing** — rerun a target and every scan is compared against a previous one: what's **NEW**, what's **RESOLVED**, and what **CHANGED** (old and new risk score side by side). Pick any earlier scan of the same target to compare against.
 - **Correlation & reasoning scoring engine** — every finding ships with a `reasoning_breakdown`: a base score plus labeled modifiers (e.g. internet-facing, password auth enabled, outdated version, default port) and any cross-finding correlation rules that fired, so you see *why* a score is what it is, not just a severity label.
 - **Audience-specific guidance** — the same finding reads differently for a Student, Developer, Bug Bounty Hunter, Pentester, or Security Professional; pick who's reading and the guidance adapts.
-- **48-entry intelligence library** — a real, verified JSON knowledge base (25 services, 12 technologies, 11 vulnerability classes) the scoring engines actually read from at scan time, and browsable directly in the UI.
+- **46-entry intelligence library** — a real, verified JSON knowledge base (25 services, 12 technologies, 9 vulnerability classes) the scoring engines actually read from at scan time, and browsable directly in the UI.
 - **Dashboard** — latest scan status, per-scan severity and top findings, comparison with the prior completed scan of the same target, and paginated scan history. Historical totals are labelled separately so repeated findings across runs are not mistaken for current exposure.
 - **Hardened by default** — API-key auth, SSRF target validation, rate-limited scan creation, restricted CORS, no DB/Redis ports exposed. An optional demo mode scans only bundled Juice Shop on an isolated worker network and prunes demo scans after 24h (see [DEMO_DEPLOYMENT.md](DEMO_DEPLOYMENT.md)).
 
@@ -142,7 +142,7 @@ Raw scanner output alone isn't a finding — it's an input. Three engines turn i
   "Pipeline-tested" means a Postgres-backed test feeds real-shaped tool output through the actual scanner parsers, scoring, and storage, and checks the modifier comes out the other end (`test_every_correlation_rule_fires_through_the_real_pipeline`). The bundled Juice Shop target triggers none of them, which is correct: it has no SSH or database ports, nmap can't version its Node service, and its title isn't an admin page.
 - **Confidence Engine** — separately scores how *certain* a finding is (scanner reliability + corroborating evidence + intelligence-library match), independent of how severe it is — a finding can be high-confidence and low-severity, or the reverse.
 
-All three are backed by **`argus-intelligence/`**, a 48-entry JSON knowledge base (25 services, 12 technologies, 11 vulnerability classes) that the scoring engines look up by scanner-reported name/product — not a hardcoded lookup table inline in the scoring code.
+All three are backed by **`argus-intelligence/`**, a 46-entry JSON knowledge base (25 services, 12 technologies, 9 vulnerability classes) that the scoring engines look up by scanner-reported name/product — not a hardcoded lookup table inline in the scoring code.
 
 ## Security Posture
 
@@ -162,7 +162,7 @@ React 18 + Vite + Tailwind, talking to the API over axios with the API key wired
 | New Scan | `/scan/new` | Submit a target + choose an audience persona |
 | Scan Detail | `/scan/:scan_id` | Live per-tool `stage_status`, findings list, combined risk level — polls the scan while running and stops once it reaches a terminal status; for a target with prior completed scans, also offers a diff view showing what's new/resolved/changed/unchanged since a previous run |
 | Finding Detail | `/scan/:scan_id/finding/:finding_id` | Full reasoning breakdown, attack patterns, recommended actions, audience-specific guidance for one finding |
-| Intelligence Library | `/intelligence` | Browse the 48-entry services/technologies/vulnerabilities knowledge base directly |
+| Intelligence Library | `/intelligence` | Browse the 46-entry services/technologies/vulnerabilities knowledge base directly |
 
 Scan lists, completed-target history, and finding lists return 50 rows by default. Use `limit` (1–500) and `offset` (starting at 0) on their API endpoints to fetch later pages; the UI offers controls for this. Dashboard totals and scan summaries count all matching rows, not just the first page.
 
@@ -216,7 +216,7 @@ The 2026-11-21 backend run measured 82% statement coverage (1,407 statements; 25
 
 ## Known Limitations
 
-- **Intelligence library coverage**: 48 entries across services/technologies/vulnerabilities. A finding whose scanner-reported name/product doesn't match an entry still gets a base reasoning score, just without library-sourced guidance.
+- **Intelligence library coverage**: 46 entries across services/technologies/vulnerabilities. A finding whose scanner-reported name/product doesn't match an entry still gets a base reasoning score, just without library-sourced guidance.
 - **nmap's outdated-version detection** only covers products it has a matching intelligence-library entry for (openssh, apache, nginx, mysql, postgresql, redis, mongodb) — an unlisted stack won't trigger "outdated version" modifiers even if nmap fingerprints it correctly.
 - **httpx/nuclei port coverage**: beyond 80/443, only a fixed list of common alternate web ports (3000, 8000, 8080, 8888) is probed — a target on an uncommon port outside that list won't be found.
 - **External target scanning** in normal self-hosted mode requires the `worker` container to have outbound internet access; passive sources like subfinder's reach third-party APIs. The public demo worker has no outbound route and scans only bundled Juice Shop.

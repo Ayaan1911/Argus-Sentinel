@@ -44,11 +44,27 @@ None of these is a remote unauthenticated compromise of a properly deployed **de
   - `nuclei -tl` lists **3,195** templates (107 fewer). None of them carries an excluded tag.
   - Request dump: 5,324 requests from 1,990 templates. It contains **zero** SQLi, `<script>` injection, command-injection, JNDI/template-injection or cloud-metadata payloads.
   - A real scan through the API completed with the new argv (5,695 planned requests, down from 5,720).
-- **Known residuals.** Tags cannot exclude these, because the templates aren't tagged consistently:
-  - **Untagged traversal-style file reads (4 templates):** `CVE-2021-26294`, `ecology-info-leak`, `web-config` (`/../../web.config`) and `prometheus-log` (`;/../`). They are tagged only `exposure`/`misconfig`/`vuln`.
-  - **Single fingerprinting canaries (2 templates):** `waf-detect` sends one `<script>alert(1)</script>` request, and `honeypot-detect` sends one request containing `../etc/passwd` and `updatexml(...)`.
-  - **Header-only checks:** a few CORS and Host-header checks put an `oast.pro` hostname in a header. Interactsh is off, so nothing calls back.
-  - Closing the first two groups needs an explicit `-eid` list or a curated template allowlist. That is not done: it is a maintenance decision for the owner.
+- **Residuals closed in a second follow-up pass (same day).** Six templates were attack-shaped by behavior but untagged, so `-etags` could not catch them. They are now excluded by ID with `-eid`:
+  - four traversal-style file reads: `CVE-2021-26294`, `ecology-info-leak`, `web-config` (`/../../web.config`) and `prometheus-log` (`;/../`)
+  - `waf-detect`, which sent one `<script>alert(1)</script>` probe
+  - `honeypot-detect`, which sent one request containing `../etc/passwd` and `updatexml(...)`
+
+  `test_scanners.py::test_nuclei_excludes_attack_shaped_template_ids` guards the list.
+- **Final state, measured:**
+  - `nuclei -tl` lists **3,189** templates: 3,302 → 3,195 after the tag exclusion, then 3,189 after the ID exclusion.
+  - Request dump with the final argv: 5,315 requests from 1,984 templates. The six excluded IDs sent **0** requests. There are no SQLi, `<script>`, traversal-exploit, command-injection, JNDI or cloud-metadata payloads.
+- **What remains, judged not attack traffic:**
+  - `wp-sym404` requests a fixed directory-listing path that happens to contain `etc/passwd`. It is not a traversal.
+  - A few CORS, Host-header and autodiscover checks put an `oast.pro` hostname in a header or parameter. Interactsh is off, so nothing calls back.
+
+### Nuclei v3.3.9 host-error skipping misbehaves (found in the follow-up pass)
+
+- **The behavior:** Nuclei's host-error cache treats different ports of one host as one target. A single "connection refused" on any other port marks the scanned target "unresponsive permanently", whatever `-mhe` is set to. Example: a template probing `juice-shop:8081` ended the `juice-shop:3000` scan.
+- **Before:** Nuclei exited 0 and the stage reported `success`, so the scans were silently incomplete. Real API scans sent 267–1,283 of ~5,700 planned requests and returned 0–2 findings. A complete run returns 13.
+- **The fix:** the argv now passes `-nmhe`, which turns host skipping off entirely. The 900 s stage timeout is the backstop.
+- **After:** three consecutive real API scans of Juice Shop each completed in about 2 minutes of Nuclei time with the same 13 template matches. None reported an early stop.
+- **The safety net kept:** the stage still compares requests sent with requests planned (from Nuclei's `-stats`) and reports `stopped early` if under 90 % were sent.
+- **Revisit with SC-1:** after the scanner upgrade, check whether a newer Nuclei build counts host errors per port. If it does, a real per-host cap may be worth reinstating.
 
 ## Part A — Current reality
 
@@ -191,6 +207,7 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
   Exploitability of each individual CVE in these tools' code paths was **not** verified, and many are denial of service. The scanners run as root (DI-2).
 - **How confirmed:** Trivy (`aquasec/trivy:latest`, vuln DB as of 2026-12-06) against the freshly built `argus-audit-api` image.
 - **Fix:** Upgrade to current releases, verify checksums (next finding), and add a Trivy image scan to CI with a severity gate.
+- **Follow-up tied to this upgrade:** Nuclei host skipping is currently disabled (`-nmhe`) because v3.3.9 treats different ports of one host as one target (see "Nuclei v3.3.9 host-error skipping misbehaves" in the Correction section). After upgrading, re-test that behavior and decide whether to bring back a per-host error cap.
 
 **SC-2 [MEDIUM] `backend/Dockerfile:9-30` — Binaries and templates are downloaded without integrity checks.**
 - **Description:** The binaries are fetched over HTTPS with `wget` but no checksum or signature verification. Nuclei templates are fetched unpinned at build time with `|| true`, so a failed download produces an image with no templates while the build still "succeeds".
