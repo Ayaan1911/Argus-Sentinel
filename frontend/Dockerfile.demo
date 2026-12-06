@@ -18,6 +18,7 @@ FROM nginxinc/nginx-unprivileged:alpine@sha256:b5047b9b76845eac124358373c6852377
 USER root
 RUN apk upgrade --no-cache
 USER 101
+COPY nginx/security-headers.conf /etc/nginx/security-headers.conf
 COPY nginx.demo.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080

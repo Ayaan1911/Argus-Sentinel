@@ -31,6 +31,7 @@ server {
     }
 
     location / {
+        include /etc/nginx/security-headers.conf;
         try_files $uri $uri/ /index.html;
     }
 }

@@ -1,4 +1,7 @@
 {$DEMO_DOMAIN} {
+    # The UI and the API set their own CSP and hardening headers; HSTS belongs to the TLS side.
+    header Strict-Transport-Security "max-age=31536000"
+
     handle /api/* {
         reverse_proxy api:8000 {
             header_up X-Forwarded-For {remote_host}

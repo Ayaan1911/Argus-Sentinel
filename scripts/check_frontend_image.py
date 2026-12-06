@@ -116,6 +116,31 @@ def wait_http(url: str, headers: dict | None = None, tries: int = 30) -> int:
     return 0
 
 
+REQUIRED_HEADERS = {
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "no-referrer",
+    "cross-origin-opener-policy": "same-origin",
+}
+
+
+def check_headers(base: str) -> None:
+    """The UI is served with a strict CSP and the usual hardening headers, and the
+    served page pulls nothing from another origin (audit AS-9)."""
+    resp = urllib.request.urlopen(base + "/", timeout=5)
+    got = {k.lower(): v for k, v in resp.headers.items()}
+    for name, want in REQUIRED_HEADERS.items():
+        ok(got.get(name) == want, f"header {name}: {got.get(name)}")
+    csp = got.get("content-security-policy", "")
+    ok("default-src 'self'" in csp and "frame-ancestors 'none'" in csp and "object-src 'none'" in csp,
+       "Content-Security-Policy restricts to 'self', no objects, no framing")
+    ok("unsafe-inline" not in csp and "unsafe-eval" not in csp and "http" not in csp, "CSP allows no inline code, eval or other origins")
+    ok("permissions-policy" in got, "Permissions-Policy is set")
+    ok("server" not in got or "/" not in got["server"], f"server header shows no version ({got.get('server')})")
+    html = resp.read().decode()
+    ok("https://" not in html and "http://" not in html, "index.html references no other origin")
+
+
 def host_port(container: str) -> str:
     out = sh("port", container, "8080/tcp").stdout.split()[0]
     return out.replace("0.0.0.0", "127.0.0.1")
@@ -130,6 +155,7 @@ def check_demo(image: str, keys: list[bytes]) -> None:
         base = f"http://{host_port(name)}"
         ok(wait_http(base + "/") == 200, "demo image serves the SPA on 8080")
         ok(wait_http(base + "/scan/anything") == 200, "demo image serves the SPA for client-side routes")
+        check_headers(base)
         ok(wait_http(base + "/api/v1/scans/") == 200 and b'id="root"' in urllib.request.urlopen(base + "/api/v1/scans/").read(),
            "demo image does not proxy /api (Caddy does)")
         ok(sh("exec", name, "id", "-u").stdout.strip() == "101", "demo image runs as uid 101")
@@ -160,6 +186,7 @@ def check_self_hosted(image: str, keys: list[bytes], upstream_image: str) -> Non
         base = f"http://{host_port(front)}"
         ok(wait_http(base + "/") == 200, "container starts with a valid key and serves the SPA on 8080")
         ok(wait_http(base + "/scan/any/route") == 200, "SPA fallback works for client-side routes")
+        check_headers(base)
         ok(sh("exec", front, "id", "-u").stdout.strip() == "101", "runs as uid 101, not root")
         served = served_files_hits(front, needles + list(NAMES))
         ok(all(v == 0 for v in served.values()), "no key value and no VITE_API_KEY / API_KEY / X-API-Key in any served file")

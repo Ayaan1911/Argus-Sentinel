@@ -11,5 +11,8 @@ argus.example.com {
         admin REPLACE_WITH_OUTPUT_OF_caddy_hash-password
     }
 
+    # The app sets its own CSP and hardening headers; HSTS belongs to the TLS side.
+    header Strict-Transport-Security "max-age=31536000"
+
     reverse_proxy 127.0.0.1:5173
 }

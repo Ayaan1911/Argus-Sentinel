@@ -31,6 +31,7 @@ ENV API_UPSTREAM=http://api:8000 \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY --chmod=0755 nginx/05-require-api-key.sh /docker-entrypoint.d/05-require-api-key.sh
 COPY --chmod=0755 nginx/25-verify-rendered-config.sh /docker-entrypoint.d/25-verify-rendered-config.sh
+COPY nginx/security-headers.conf /etc/nginx/security-headers.conf
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080
