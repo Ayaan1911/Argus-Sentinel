@@ -104,4 +104,6 @@ RUN chmod +x start.sh \
 
 USER argus
 
-CMD ["./start.sh"]
+# Through sh, not exec'd directly: the compose files bind-mount ./backend over /app,
+# and on a Linux host the mounted start.sh has the file's git mode, not the chmod above.
+CMD ["sh", "./start.sh"]
