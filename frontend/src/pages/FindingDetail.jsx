@@ -6,6 +6,7 @@ import SeverityBadge from '../components/SeverityBadge';
 import RiskScore from '../components/RiskScore';
 import ReasoningBreakdown from '../components/ReasoningBreakdown';
 import AudienceSelector from '../components/AudienceSelector';
+import SafeLink from '../components/SafeLink';
 
 function FindingDetailSkeleton() {
   return (
@@ -134,7 +135,7 @@ export default function FindingDetail() {
               <h3 className="font-bold uppercase tracking-[0.12em] text-xs text-textpri mb-3 flex items-center gap-2"><Server size={18} className="text-accent" /> Learning Resources</h3>
               <ul className="space-y-2">
                 {finding.learning_resources.map((res, i) => (
-                  <li key={i} className="text-sm text-accent hover:underline flex gap-2"><span className="text-textmut">▹</span> <a href={res} target="_blank" rel="noreferrer">{res}</a></li>
+                  <li key={i} className="text-sm text-accent hover:underline flex gap-2"><span className="text-textmut">▹</span> <SafeLink href={res}>{res}</SafeLink></li>
                 ))}
               </ul>
             </div>

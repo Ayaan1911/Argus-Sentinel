@@ -8,6 +8,7 @@ import RiskScore from '../components/RiskScore';
 import ReasoningBreakdown from '../components/ReasoningBreakdown';
 import AudienceSelector from '../components/AudienceSelector';
 import ScanComparison from '../components/ScanComparison';
+import SafeLink from '../components/SafeLink';
 
 const PAGE_SIZE = 50;
 const STAGE_ORDER = ['subfinder', 'httpx', 'nmap', 'nuclei'];
@@ -451,7 +452,7 @@ export default function ScanDetail() {
                         <h3 className="font-semibold text-textpri mb-3 text-sm flex items-center gap-2"><ArrowRight size={16} className="text-accent" /> Learning Resources</h3>
                         <ul className="space-y-2">
                           {selectedFinding.learning_resources.map((res, i) => (
-                            <li key={i} className="text-sm text-accent hover:underline flex gap-2"><span className="text-textmut">▹</span> <a href={res} target="_blank" rel="noreferrer">{res}</a></li>
+                            <li key={i} className="text-sm text-accent hover:underline flex gap-2"><span className="text-textmut">▹</span> <SafeLink href={res}>{res}</SafeLink></li>
                           ))}
                         </ul>
                       </div>

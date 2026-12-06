@@ -1,4 +1,4 @@
-from pydantic import BaseModel, UUID4
+from pydantic import BaseModel, UUID4, field_validator
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 
@@ -19,6 +19,13 @@ class FindingBase(BaseModel):
     reasoning_breakdown: Optional[List[Dict[str, Any]]] = None
     correlation_modifier: float = 0.0
     final_risk_score: float
+
+    @field_validator("correlation_modifier", mode="before")
+    @classmethod
+    def _null_means_none(cls, v):
+        # The column is nullable and has no server default, so rows written
+        # before scoring set it hold NULL; that must read as "no modifier".
+        return 0.0 if v is None else v
 
 class FindingCreate(FindingBase):
     pass

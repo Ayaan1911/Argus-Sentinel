@@ -1,12 +1,9 @@
-import ipaddress
-import socket
-
 from pydantic import BaseModel, UUID4, field_validator
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 from .finding import FindingRead
 from app.config import settings
-from app.scanners.utils import is_internal_ip, normalize_target
+from app.scanners.utils import TargetRejected, blocked_address, normalize_target
 
 # The bundled juice-shop container is the intended default authorized local
 # test target (see docker-compose.yml) and is explicitly exempt from the
@@ -40,25 +37,17 @@ def validate_scan_target(raw_target: str) -> str:
     if hostname in ALLOWED_INTERNAL_HOSTNAMES:
         return hostname
 
-    try:
-        resolved_ips = [hostname]
-        ipaddress.ip_address(hostname)  # raises ValueError if not a literal IP
-    except ValueError:
-        # ponytail: DNS-resolve-time check only, vulnerable to DNS rebinding
-        # between this validation and actual scanner dispatch — add
-        # resolved-IP pinning at scanner dispatch time if that threat matters.
-        try:
-            infos = socket.getaddrinfo(hostname, None)
-        except socket.gaierror as e:
-            raise ValueError(f"Could not resolve target hostname: {hostname}") from e
-        resolved_ips = [info[4][0] for info in infos]
-
-    for ip_str in resolved_ips:
-        if is_internal_ip(ip_str):
-            raise ValueError(
-                f"Target '{hostname}' resolves to a disallowed address ({ip_str}); "
-                "loopback, link-local, private, and multicast ranges are not permitted"
-            )
+    # ponytail: this resolves once at queue time. scan_tasks re-resolves at every
+    # scanner handoff, but each tool still resolves again itself, so a rebind
+    # inside that gap needs IP pinning or a worker egress firewall (AS-3).
+    blocked = blocked_address(hostname)
+    if blocked:
+        raise TargetRejected(
+            f"Target '{hostname}' is or resolves to a disallowed address ({blocked}); "
+            "only public addresses are permitted (no loopback, link-local, private, "
+            "shared/CGNAT, metadata, multicast or reserved ranges)",
+            "blocked_address",
+        )
 
     # Store (and dedup against) the normalized form so "example.com",
     # "EXAMPLE.com:8080", and "example.com/path" are all the same target
@@ -70,15 +59,15 @@ class ScanBase(BaseModel):
     target: str
     audience: str = "student"
 
+class ScanCreate(ScanBase):
+    # Input only. ScanRead must not run this: it is a live DNS lookup, so an
+    # expired domain or a target that has since become internal made every
+    # stored scan of it return 500 (audit AS-8).
     @field_validator("target")
     @classmethod
     def _validate_target(cls, v: str) -> str:
-        try:
-            return validate_scan_target(v)
-        except ValueError as e:
-            raise ValueError(str(e)) from e
+        return validate_scan_target(v)
 
-class ScanCreate(ScanBase):
     # Bypasses reuse of a recent completed scan for the same target
     # (see routers/scans.py's create_scan) and forces a fresh one.
     force_rescan: bool = False

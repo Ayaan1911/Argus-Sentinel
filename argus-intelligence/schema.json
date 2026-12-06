@@ -60,7 +60,7 @@
 
     "learning_resources": {
       "type": "array",
-      "items": { "type": "string", "format": "uri" }
+      "items": { "type": "string", "pattern": "^https?://[^\\s/?#][^\\s]*$" }
     },
 
     "mitre_attack": {

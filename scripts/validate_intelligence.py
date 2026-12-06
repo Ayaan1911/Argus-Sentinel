@@ -27,6 +27,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.parse
 from pathlib import Path
 
 try:
@@ -49,6 +50,24 @@ def _relative(path: Path) -> str:
         return str(path.relative_to(REPO_ROOT))
     except ValueError:
         return str(path)
+
+
+def check_link_schemes(data: dict) -> list[str]:
+    """learning_resources are rendered as clickable links, so each must be an
+    http or https URL with a host. The schema's own "format": "uri" is not
+    enforced by jsonschema without extra packages, and javascript:, data: and
+    file: URLs are valid URIs, so this is checked explicitly (audit AS-4)."""
+    errors = []
+    links = data.get("learning_resources")
+    for i, link in enumerate(links if isinstance(links, list) else []):
+        if not isinstance(link, str):
+            continue  # the schema reports the wrong type
+        parts = urllib.parse.urlsplit(link)
+        if (parts.scheme not in ("http", "https") or not parts.netloc
+                or link != link.strip() or any(c.isspace() or ord(c) < 32 for c in link)):
+            errors.append(f"field 'learning_resources.{i}' — {link!r} must be an http:// or https:// "
+                          f"URL with no spaces (scheme {parts.scheme or 'none'!r} is not allowed)")
+    return errors
 
 
 def validate() -> list[str]:
@@ -81,6 +100,7 @@ def validate() -> list[str]:
             for error in sorted(validator.iter_errors(data), key=lambda e: list(e.absolute_path)):
                 field = ".".join(str(p) for p in error.absolute_path) or "(root)"
                 errors.append(f"{rel}: field '{field}' — {error.message}")
+            errors.extend(f"{rel}: {e}" for e in check_link_schemes(data))
 
     if not found_any_file:
         errors.append(f"no *.json files found under {_relative(INTELLIGENCE_DIR)}/{{{','.join(CATEGORIES)}}}/")

@@ -15,6 +15,18 @@ class Settings(BaseSettings):
     DEMO_MODE: bool = False
     DEMO_SCAN_DAILY_LIMIT: int = 500
 
+    # /docs, /redoc and /openapi.json list every operation without a key, so
+    # they are off unless this is set. A str on purpose: a bool field would
+    # refuse to start on a typo, and the typo should simply mean "off".
+    API_DOCS_ENABLED: str = ""
+
+    @property
+    def api_docs_enabled(self) -> bool:
+        """Fail closed: only an explicit true-ish value turns the docs on, and
+        never in demo mode, whatever API_DOCS_ENABLED says."""
+        return (not self.DEMO_MODE
+                and self.API_DOCS_ENABLED.strip().lower() in {"1", "true", "yes", "on"})
+
     class Config:
         env_file = ".env"
 

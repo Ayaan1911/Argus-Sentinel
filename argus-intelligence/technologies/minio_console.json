@@ -2,7 +2,7 @@
   "service": "MinIO Console",
   "port": 9001,
   "protocol": "TCP",
-  "purpose": "Web management console for MinIO, a self-hosted S3-compatible object store: browse and download buckets, manage users, access keys and policies, and change server configuration.",
+  "purpose": "Web management console for MinIO, a self-hosted S3-compatible object store: browse and download buckets, manage users, access keys and policies, and change server configuration. Matching limit: this entry only matches a console on a port Argus already probes with httpx (80, 443, 3000, 8000, 8080 and 8888). MinIO's default console port, 9001, is not probed, so a console left there is not found; nmap reports 9001 only as 'Golang net/http server', which matches nothing.",
   "risk_level": "High",
   "description": "The MinIO Console is the administrative web interface of a MinIO object store, and it answered at this address. Whoever logs in to it can read, overwrite and delete every bucket the account can reach, create access keys, and for an admin account change users, policies and server settings. Its only protection is the login form: an instance that still uses the default minioadmin credentials, or a weak or leaked password, is fully open to anyone who can reach this page. A management console has no reason to be reachable from untrusted networks.",
   "common_risks": [

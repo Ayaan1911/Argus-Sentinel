@@ -28,15 +28,15 @@ async def lifespan(app: FastAPI):
     get_intelligence_loader()
     yield
 
-_is_prod = settings.ENVIRONMENT == "production"
+_docs = settings.api_docs_enabled
 
 app = FastAPI(
     title="Argus Sentinel API",
     version="1.0.0",
     lifespan=lifespan,
-    docs_url=None if _is_prod else "/docs",
-    redoc_url=None if _is_prod else "/redoc",
-    openapi_url=None if _is_prod else "/openapi.json",
+    docs_url="/docs" if _docs else None,
+    redoc_url="/redoc" if _docs else None,
+    openapi_url="/openapi.json" if _docs else None,
 )
 
 app.state.limiter = limiter

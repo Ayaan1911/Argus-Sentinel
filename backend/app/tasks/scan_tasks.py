@@ -2,6 +2,7 @@ import asyncio
 import logging
 import urllib.parse
 import socket
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from celery import Celery
@@ -10,7 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.config import settings
 from app.schemas.scan import validate_scan_target
-from app.scanners.utils import is_internal_ip
+from app.scanners.utils import TargetRejected, blocked_address
 from app.models.scan import Scan
 from app.models.finding import Finding
 
@@ -49,24 +50,53 @@ def _in_scope_name(host: str, root: str) -> bool:
     return host == root or host.endswith("." + root)
 
 
-def _check_scope(host: str, root: str) -> bool:
-    """Recheck resolved destinations at each active scanner handoff."""
+def _scope_reason(host: str, root: str) -> str | None:
+    """Why `host` may not be scanned under `root`, or None if it may. Resolves
+    again on every call: DNS can change between queueing and each handoff."""
     host = host.rstrip(".").lower()
     if not _in_scope_name(host, root):
-        return False
+        return "out_of_scope"
     # The bundled test container is the only deliberate internal exception.
     if root == "juice-shop":
-        return True
+        return None
     try:
         if validate_scan_target(host) != host:
-            return False
-        # Defense in depth if a public demo target is ever added again.
-        if settings.DEMO_MODE:
-            addresses = socket.getaddrinfo(host, None)
-            return bool(addresses) and all(not is_internal_ip(info[4][0]) for info in addresses)
-        return True
+            return "invalid"
+        # Defense in depth if a public demo target is ever added again: the
+        # demo branch of validate_scan_target does not resolve anything.
+        if settings.DEMO_MODE and blocked_address(host):
+            return "blocked_address"
+        return None
+    except TargetRejected as e:
+        return e.reason
     except (ValueError, socket.gaierror):
-        return False
+        return "invalid"
+
+
+def _check_scope(host: str, root: str) -> bool:
+    """Recheck resolved destinations at each active scanner handoff."""
+    return _scope_reason(host, root) is None
+
+
+def _screen(hosts: list[str], root: str) -> tuple[list[str], Counter]:
+    """Splits hosts into those still safe to scan and a count of the dropped
+    ones by reason. Each call resolves afresh."""
+    kept, dropped = [], Counter()
+    for h in hosts:
+        reason = _scope_reason(h, root)
+        if reason is None:
+            kept.append(h)
+        else:
+            dropped[reason] += 1
+    return kept, dropped
+
+
+def _with_dropped(status: dict, dropped: Counter) -> dict:
+    """The stage's status plus, only if something was dropped before it ran,
+    {"dropped": {"count": n, "reasons": {reason: n}}}."""
+    if not dropped:
+        return status
+    return {**status, "dropped": {"count": sum(dropped.values()), "reasons": dict(dropped)}}
 
 
 def _checked_root(root: str) -> str:
@@ -109,39 +139,42 @@ async def _run_pipeline(target: str):
     subfinder_results, subfinder_status = await subfinder.run(target)
     stage_status["subfinder"] = subfinder_status
 
-    subfinder_results = [
-        f for f in subfinder_results
-        if f.get("raw_data", {}).get("host")
-        and _in_scope_name(f["raw_data"]["host"], target)
-    ]
-    discovered = [f["raw_data"]["host"] for f in subfinder_results]
+    reported = [f for f in subfinder_results if f.get("raw_data", {}).get("host")]
+    subfinder_results = [f for f in reported if _in_scope_name(f["raw_data"]["host"], target)]
 
+    # Every handoff re-screens the discovered hosts (fresh DNS each time) and
+    # records what it dropped on the stage about to run, so a name that was
+    # public when subfinder found it but resolves to a metadata or private
+    # address now never reaches httpx, nmap or nuclei.
     _checked_root(target)
-    discovered = [h for h in discovered if _check_scope(h, target)]
+    discovered, dropped = _screen([f["raw_data"]["host"] for f in reported], target)
     httpx_results, httpx_status = await httpx.run([target] + discovered)
-    stage_status["httpx"] = httpx_status
 
+    # Screen again now that httpx has run: a name that rebinds while it runs
+    # loses its results and is counted too.
+    safe_hosts, late = _screen(sorted(_live_hostnames(httpx_results)), target)
     httpx_results = [
         f for f in httpx_results
-        if _check_scope(urllib.parse.urlparse(f.get("raw_data", {}).get("url", "")).hostname or "", target)
+        if urllib.parse.urlparse(f.get("raw_data", {}).get("url", "")).hostname in safe_hosts
     ]
-    live_hosts = _live_hostnames(httpx_results)
-    live_discovered = [h for h in discovered if h in live_hosts]
+    stage_status["httpx"] = _with_dropped(httpx_status, dropped + late)
+    live_hosts = set(safe_hosts)
     # The original target is always in scope regardless of its own httpx
     # result — only the *discovered* subdomains get filtered by liveness.
-    scan_targets = [target] + live_discovered
+    live_discovered = [h for h in discovered if h in live_hosts]
 
-    scan_targets = [h for h in scan_targets if _check_scope(h, target)]
     _checked_root(target)
+    live_discovered, dropped = _screen(live_discovered, target)
+    scan_targets = [target] + live_discovered
     nmap_results, nmap_status = await nmap.run(scan_targets)
-    stage_status["nmap"] = nmap_status
+    stage_status["nmap"] = _with_dropped(nmap_status, dropped)
 
     live_urls = _live_urls_by_host(httpx_results)
     _checked_root(target)
-    scan_targets = [h for h in scan_targets if _check_scope(h, target)]
-    nuclei_targets = [live_urls.get(t, t) for t in scan_targets]
+    live_discovered, dropped = _screen(live_discovered, target)
+    nuclei_targets = [live_urls.get(t, t) for t in [target] + live_discovered]
     nuclei_results, nuclei_status = await nuclei.run(nuclei_targets)
-    stage_status["nuclei"] = nuclei_status
+    stage_status["nuclei"] = _with_dropped(nuclei_status, dropped)
 
     all_findings = subfinder_results + httpx_results + nmap_results + nuclei_results
     return all_findings, stage_status

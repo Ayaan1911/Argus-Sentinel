@@ -1,6 +1,7 @@
 import asyncio
 import ipaddress
 import re
+import socket
 import urllib.parse
 
 def strip_ansi(text: str) -> str:
@@ -14,26 +15,96 @@ def normalize_target(raw: str) -> str:
     "example.com/path", and "example.com." all resolve to the same literal
     value across every scanner instead of being treated as different targets."""
     raw = raw.strip()
+    try:
+        return str(ipaddress.ip_address(raw))  # a bare IPv4/IPv6 literal such as "::1"
+    except ValueError:
+        pass
     parsed = urllib.parse.urlparse(raw if "//" in raw else f"http://{raw}")
     host = parsed.hostname or raw.split("/", 1)[0].split(":", 1)[0]
     return host.rstrip(".").lower()
 
 
+class TargetRejected(ValueError):
+    """A scan target that must not be scanned. `reason` is a stable code
+    (blocked_address, unresolvable, invalid, out_of_scope) so callers can
+    count rejections by cause instead of parsing the message."""
+
+    def __init__(self, message: str, reason: str):
+        super().__init__(message)
+        self.reason = reason
+
+
+# Everything that is not a public unicast address: RFC 1918, loopback,
+# link-local (169.254.169.254 AWS/GCP/Azure metadata), CGNAT 100.64.0.0/10
+# (Alibaba 100.100.100.200), 192.0.0.0/24 (Oracle 192.0.0.192), "this host"
+# 0.0.0.0/8, documentation/benchmark, multicast and reserved space. IPv6: ::/8
+# also covers ::, ::1 and every IPv4-mapped (::ffff:a.b.c.d) form, which is
+# refused wholesale; the NAT64/6to4/Teredo transition prefixes embed IPv4
+# addresses and are refused too; fc00::/7 covers AWS's fd00:ec2::254.
+# Listed explicitly because ipaddress.is_global differs between Python patch
+# releases (192.0.0.0/24 in particular); `not is_global` below only adds to it.
+_BLOCKED_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
+    "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+    "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24",
+    "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24",
+    "224.0.0.0/4", "240.0.0.0/4",
+    "::/8", "64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/23",
+    "2001:db8::/32", "2002::/16", "fc00::/7", "fe80::/10", "fec0::/10", "ff00::/8",
+))
+
+
 def is_internal_ip(ip_str: str) -> bool:
-    """True if the given IP is loopback, link-local, private, multicast,
-    reserved, or unspecified — i.e. not a routable public address."""
+    """True if the address is not a public unicast one (see _BLOCKED_NETWORKS).
+    Unparsable input is False: this also feeds informational flags."""
     try:
-        ip = ipaddress.ip_address(ip_str)
+        ip = ipaddress.ip_address(ip_str.split("%")[0])  # drop an IPv6 zone id
     except ValueError:
         return False
-    return (
-        ip.is_loopback
-        or ip.is_link_local  # covers the 169.254.169.254 cloud metadata address
-        or ip.is_private
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
-    )
+    return not ip.is_global or any(ip in net for net in _BLOCKED_NETWORKS)
+
+
+def parse_ip_literal(host: str):
+    """The ip_address for a canonical IPv4/IPv6 literal, None for a name.
+    Raises TargetRejected for numeric spellings that parse differently in
+    different tools (127.1, 0x7f.1, 0177.0.0.1, 2130706433): getaddrinfo reads
+    them as 127.0.0.1, so a check on the string would disagree with the scan."""
+    try:
+        return ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    if re.fullmatch(r"[0-9]+|0[xX][0-9a-fA-F]*", host.rsplit(".", 1)[-1]):
+        raise TargetRejected(
+            f"'{host}' is not a canonical IP address; use dotted-quad IPv4 or standard IPv6",
+            "invalid",
+        )
+    return None
+
+
+def blocked_address(host: str) -> str | None:
+    """The first blocked address `host` is, or resolves to; None if every one
+    is public. Resolves all A and AAAA records through the system resolver and
+    rejects on any single blocked record, so a name with one good and one bad
+    record fails. Raises TargetRejected when it cannot give a verdict."""
+    if not host.isascii():
+        raise TargetRejected("hostname must be ASCII; use the punycode form", "invalid")
+    ip = parse_ip_literal(host)
+    if ip is not None:
+        addresses = [str(ip)]
+    else:
+        try:
+            addresses = list(dict.fromkeys(i[4][0] for i in socket.getaddrinfo(host, None)))
+        except (socket.gaierror, UnicodeError) as e:
+            raise TargetRejected(f"Could not resolve target hostname: {host}", "unresolvable") from e
+        if not addresses:
+            raise TargetRejected(f"Could not resolve target hostname: {host}", "unresolvable")
+    for address in addresses:
+        try:
+            ipaddress.ip_address(address.split("%")[0])
+        except ValueError:
+            return address  # an address we cannot parse is never trusted
+        if is_internal_ip(address):
+            return address
+    return None
 
 
 def parse_version_tuple(v: str):

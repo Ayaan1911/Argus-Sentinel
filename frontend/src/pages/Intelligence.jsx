@@ -3,6 +3,7 @@ import { Search, Server, Code, ShieldAlert, ExternalLink, Tag } from 'lucide-rea
 import client from '../api/client';
 import SeverityBadge from '../components/SeverityBadge';
 import AudienceSelector from '../components/AudienceSelector';
+import SafeLink from '../components/SafeLink';
 
 const TABS = [
   { id: 'services', label: 'Services', Icon: Server },
@@ -129,9 +130,9 @@ function EntryDetail({ entry, resultType }) {
           <ul className="space-y-1.5">
             {entry.learning_resources.map((res, i) => (
               <li key={i}>
-                <a href={res} target="_blank" rel="noreferrer" className="text-sm text-accent hover:underline inline-flex items-center gap-1.5">
+                <SafeLink href={res} className="text-sm text-accent hover:underline inline-flex items-center gap-1.5">
                   <ExternalLink size={12} /> {res}
-                </a>
+                </SafeLink>
               </li>
             ))}
           </ul>

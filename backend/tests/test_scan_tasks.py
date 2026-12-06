@@ -3,6 +3,7 @@ Task orchestration tests for app.tasks.scan_tasks.run_scan — the Celery task
 is called directly (bypassing the broker), with each scanner's run()
 patched out, against the real throwaway Postgres from conftest.py.
 """
+import socket
 import uuid
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
@@ -362,7 +363,6 @@ def test_nuclei_timeout_keeps_partial_findings_and_scan_completes(clean_db):
 
 def test_scope_rejects_poisoned_discovery_and_private_dns(monkeypatch):
     from app.tasks.scan_tasks import _check_scope
-    from app.schemas.scan import socket
 
     def resolve(host, *_args, **_kwargs):
         ip = "10.0.0.7" if host == "private.example.com" else "93.184.215.14"
@@ -377,7 +377,6 @@ def test_scope_rejects_poisoned_discovery_and_private_dns(monkeypatch):
 
 def test_demo_scanme_dns_must_stay_public(monkeypatch):
     from app.tasks.scan_tasks import _check_scope
-    from app.schemas.scan import socket
     from app.config import settings
 
     monkeypatch.setattr(settings, "DEMO_MODE", True)

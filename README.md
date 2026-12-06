@@ -38,9 +38,11 @@ docker compose up --build -d
 |---|---|
 | Frontend | http://localhost:5173 |
 | API | http://localhost:8000 |
-| API docs | http://localhost:8000/docs |
+| API docs | http://localhost:8000/docs (off by default; see below) |
 
 Both are bound to `127.0.0.1`, so they are reachable from this machine only. Juice Shop, Postgres and Redis are not published to the host; the containers reach each other on the internal Docker network. To serve on a LAN or behind a reverse proxy, or to reach Juice Shop/Postgres/Redis from the host for debugging, see [`docker-compose.override.yml.example`](docker-compose.override.yml.example). Read its warning first: the frontend port adds the API key to every request, so whoever can reach it can use the whole app.
+
+The interactive API docs (`/docs`, `/redoc`) and the OpenAPI schema (`/openapi.json`) are **off by default**, because they list every operation without a key. To turn them on for local development, set `API_DOCS_ENABLED=true` in `.env` and restart the `api` container. Only `1`, `true`, `yes` and `on` (any case) enable them; anything else, including a typo or an unset variable, leaves them off. They stay off in demo mode (`DEMO_MODE=true`) whatever the variable says.
 
 Calling the API directly (other than `/health`) requires the `X-API-Key` header, matching the `API_KEY` in `.env`. Run a scan against the bundled Juice Shop instance to see real output end to end:
 
@@ -160,6 +162,7 @@ All three are backed by **`argus-intelligence/`**, a 45-entry JSON knowledge bas
 - **Stored evidence, not content** — a finding keeps proof that something is exposed (template ID, the template's info block, matched URL, matcher name, timestamp), never what was exposed: response and request bodies, extracted values, curl commands and nmap script output are dropped before saving.
 - **CORS** — restricted to the origins listed in `ALLOWED_ORIGINS` (`.env`), not wide open.
 - **Least-privilege containers** — the API and worker run as an unprivileged user with every Linux capability dropped. The worker gets back only `NET_RAW`, which the nmap binary alone holds as a file capability, so nmap still runs real SYN scans.
+- **Target validation** — a scan target is accepted only if it is, or every A and AAAA record of it resolves to, a public address. Loopback, private (RFC 1918), link-local (including the 169.254.169.254 cloud metadata address), shared/CGNAT (100.64.0.0/10, which holds Alibaba's metadata address), 192.0.0.0/24 (Oracle's), 0.0.0.0/8, multicast, reserved, documentation and benchmark ranges, and their IPv6 equivalents (`::1`, `::`, fc00::/7 including AWS's fd00:ec2::254, fe80::/10, IPv4-mapped and NAT64/6to4/Teredo forms) are refused, and so is a name with even one such record. Numeric spellings that tools read differently (`2130706433`, `0x7f.1`, `0177.0.0.1`, `127.1`) are refused outright. Subdomains found by subfinder are resolved again and screened before httpx, before nmap and before nuclei, so a name that starts pointing at an internal address after the scan is queued never reaches a scanner. Each stage's `stage_status` records how many hosts were dropped before it ran, and why (`dropped.reasons`). Remaining gap: each scanner resolves the name once more itself, so a name that changes in that last instant is not caught without IP pinning or an egress firewall on the worker.
 - **Passive scanning** — Argus only observes. Nuclei runs exposure, misconfiguration and technology templates, minus every template whose requests exploit, bypass a control (including logging in), reach elsewhere, inject attack-shaped input, change state, read what an open database or service stores (status and version probes stay), or query a web application's data store for records (fixed files and pages it publishes stay). That is 17 tags and 312 template IDs, each excluded with its reason in `backend/app/scanners/nuclei.py`. `scripts/check_passive_scope.py` reads every selected template for red flags (`--static`) and checks every request Nuclei sends to Juice Shop against that rule.
 
 ## Frontend
@@ -229,6 +232,7 @@ The 2026-11-21 backend run measured 82% statement coverage (1,407 statements; 25
 
 - **Intelligence library coverage**: 45 entries across services/technologies/vulnerabilities. A finding whose scanner-reported name/product doesn't match an entry still gets a base reasoning score, just without library-sourced guidance.
 - **nmap's outdated-version detection** only covers products it has a matching intelligence-library entry for (openssh, apache, nginx, mysql, postgresql, redis, mongodb) — an unlisted stack won't trigger "outdated version" modifiers even if nmap fingerprints it correctly.
+- **MinIO Console is found only on a probed port.** The `minio_console` entry matches the console's page title and server name, which httpx reads. httpx probes 80, 443, 3000, 8000, 8080 and 8888 only, not MinIO's default console port 9001, and nmap reports 9001 as "Golang net/http server", which matches nothing. A console left on 9001 is therefore not reported.
 - **httpx/nuclei port coverage**: beyond 80/443, only a fixed list of common alternate web ports (3000, 8000, 8080, 8888) is probed — a target on an uncommon port outside that list won't be found.
 - **External target scanning** in normal self-hosted mode requires the `worker` container to have outbound internet access; passive sources like subfinder's reach third-party APIs. The public demo worker has no outbound route and scans only bundled Juice Shop.
 
