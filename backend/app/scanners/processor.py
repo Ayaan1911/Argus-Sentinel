@@ -1,9 +1,26 @@
+import re
+from collections import Counter
+
 from app.intelligence.loader import get_intelligence_loader
 from app.engines import reasoning_engine, confidence_engine
+from app.scanners.nuclei import SELECT_TAGS
+
+
+def _distinctive_tags(vulns: dict) -> set[str]:
+    """Tags that can tell one vulnerability entry from another: listed by
+    exactly one entry, and not one of the tags the scan selects templates by
+    (every loaded template carries one of those). Counting "exposure" or
+    "config" made ties that load order broke, e.g. Prometheus metrics got
+    CI/CD-config guidance; "misconfig" sent every misconfig template to
+    missing security headers."""
+    counts = Counter(t for e in vulns.values() for t in {str(x).lower() for x in e.get("nuclei_tags", [])})
+    return {t for t, n in counts.items() if n == 1} - set(SELECT_TAGS.split(","))
+
 
 class FindingProcessor:
     def __init__(self):
         self.loader = get_intelligence_loader()
+        self.distinctive_tags = _distinctive_tags(self.loader.data.get("vulnerabilities", {}))
 
     def _match_vuln_entry(self, raw_data: dict, title: str):
         """Match a nuclei finding to an Intelligence Library vulnerability entry.
@@ -15,15 +32,14 @@ class FindingProcessor:
         no code change needed here.
 
         Strategy:
-        1. Tag-based match — the entry with the MOST overlapping tags wins,
-           so a finding carrying both a generic tag (e.g. "exposure") and a
-           specific one (e.g. "git") doesn't ambiguously match every entry
-           that happens to also share the generic tag.
+        1. Tag-based match on distinctive tags only (see _distinctive_tags):
+           the entry sharing the most of them wins. Generic tags such as
+           "exposure" never decide the match on their own.
         2. Title keyword fallback.
         3. Returns None if no match found.
         """
         info = raw_data.get("info", {})
-        tags = {str(tag).lower() for tag in info.get("tags", [])}
+        tags = {str(tag).lower() for tag in info.get("tags", [])} & self.distinctive_tags
         title_l = title.lower()
         vulns = self.loader.data.get("vulnerabilities", {})
 
@@ -50,9 +66,14 @@ class FindingProcessor:
         title_l = title.lower()
         response = str(raw_data.get("response", "")).lower()
 
-        if "ssh" in tags or "ssh" in title_l or "ssh-" in response:
+        # Whole word or a real SSH banner: a substring match sent "RSSHub" here.
+        if "ssh" in tags or re.search(r"\bssh\b", title_l) or response.startswith("ssh-"):
             return self.loader.get_service("ssh")
-        if "apache" in tags or "apache" in title_l or "server: apache" in response:
+        # The apache entry is the Apache HTTP Server. The "apache" tag also
+        # marks Tomcat, CouchDB, Hive, Airflow and even Jenkins templates, and
+        # Tomcat's header is "Server: Apache-Coyote".
+        if ("httpd" in tags or re.search(r"apache (http server|httpd)", title_l)
+                or re.search(r"^server: apache(/|\s|$)", response, re.M)):
             return self.loader.get_technology("apache")
 
         return None

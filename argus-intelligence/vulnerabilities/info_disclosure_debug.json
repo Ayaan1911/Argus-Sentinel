@@ -33,9 +33,10 @@
   "title_keywords": [
     "debug",
     "stack trace",
-    "information disclosure"
+    "information disclosure",
+    "metrics"
   ],
-  "version": "1.0",
-  "last_updated": "2026-07-05",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

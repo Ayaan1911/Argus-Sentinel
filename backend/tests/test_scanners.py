@@ -51,6 +51,18 @@ def test_run_subprocess_nonzero_exit():
     assert "boom" in status["detail"]
 
 
+def test_run_subprocess_exec_not_permitted_is_a_failed_stage(monkeypatch):
+    # What the kernel does when nmap's CAP_NET_RAW file capability is missing
+    # from the container: exec fails with EPERM. It must not crash the scan.
+    async def refuse(*args, **kwargs):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", refuse)
+    stdout, stderr, status = asyncio.run(run_subprocess(["/usr/local/bin/nmap", "-V"]))
+    assert (stdout, stderr, status["status"]) == ("", "", "failed")
+    assert "not permitted" in status["detail"]
+
+
 def test_run_subprocess_success_with_stdin():
     code = "import sys; print(sys.stdin.read().upper())"
     stdout, _, status = asyncio.run(run_subprocess(_py(code), input_bytes=b"ok"))
@@ -166,7 +178,7 @@ def test_nmap_argv():
 
     assert isinstance(captured["command"], list)
     assert captured["command"] == [
-        "/usr/bin/nmap", "-sV", "--script=default,ssh-auth-methods,banner,redis-info",
+        "/usr/local/bin/nmap", "-sV", "--script=default,ssh-auth-methods,banner,redis-info",
         "-T4", "--open", "-oX", "-", "example.com", "sub.example.com",
     ]
 
@@ -210,7 +222,7 @@ def test_nmap_propagates_no_binary_status():
     import app.scanners.nmap as nmap_mod
 
     async def fake_run_subprocess(command, timeout=300, input_bytes=None):
-        return "", "", {"status": "no_binary", "detail": "/usr/bin/nmap not found"}
+        return "", "", {"status": "no_binary", "detail": "/usr/local/bin/nmap not found"}
 
     with patch.object(nmap_mod, "run_subprocess", fake_run_subprocess):
         findings, status = asyncio.run(nmap_mod.run(["example.com"]))
@@ -322,11 +334,17 @@ def test_nuclei_excludes_attack_shaped_template_ids():
     captured, _ = _run_nuclei()
     excluded = set(_arg(captured["command"], "-eid").split(","))
     assert excluded == {"CVE-2021-26294", "ecology-info-leak", "web-config",
-                        "prometheus-log", "waf-detect", "honeypot-detect"}
+                        "prometheus-log", "waf-detect", "honeypot-detect",
+                        "git-config-nginxoffbyslash", "tomcat-scripts", "aem-crx-bypass",
+                        "caucho-resin-info-disclosure", "zhiyuan-oa-unauthorized",
+                        "hikvision-env", "jinhe-oa-c6-upload-lfi", "java-melody-exposed",
+                        "aem-secrets"}
 
 
 def test_nuclei_disables_host_skipping_with_timeout_backstop():
-    # v3.3.9 drops a whole target on one refused connection to another port.
+    # v3.3.9 dropped a whole target on one refused connection to another port.
+    # v3.11.1 fixed that; -nmhe stays because an unresponsive host costs only
+    # ~2 min of the 900 s budget (see the comment on -nmhe in nuclei.py).
     captured, _ = _run_nuclei()
     assert "-nmhe" in captured["command"]
     assert "-mhe" not in captured["command"]

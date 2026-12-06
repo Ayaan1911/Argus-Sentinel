@@ -16,7 +16,7 @@ Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user 
 
 - Backend: Python, FastAPI, Celery (task queue), Redis (broker), PostgreSQL (via SQLAlchemy ORM), pytest
 - Frontend: React, Vite, Tailwind CSS — Vitest test runner configured
-- Scanning tools invoked as subprocesses: subfinder, ProjectDiscovery httpx (not Python's httpx library — do not confuse the two), nmap, nuclei
+- Scanning tools invoked as subprocesses: subfinder, ProjectDiscovery httpx (not Python's httpx library — do not confuse the two), nmap, nuclei. Versions (and the nuclei-templates release) are pinned with SHA-256 checks in `backend/Dockerfile`; nmap is built from the upstream source release into `/usr/local/bin`
 - Deployment: Docker Compose (services: api, worker, frontend, db, redis, plus a bundled juice-shop target container)
 
 ## 3. Architecture
@@ -44,6 +44,7 @@ Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user 
 - Error handling in scanner wrappers should distinguish binary-not-found, timeout, non-zero exit, and malformed output as separate cases, not a single generic catch-all.
 - Reuse the existing `argus-intelligence/` JSON data for vulnerability/technology lookups rather than hardcoding new lookup tables inline.
 - The API key never goes in a `VITE_*` (or any other build-time) variable: Vite ships those to the browser. The browser calls same-origin `/api/v1`; self-hosted, the Vite dev server's proxy (`frontend/vite.config.js`) adds `X-API-Key` from its runtime `API_KEY` env. Demo mode requires no key (`dependencies/auth.py`).
+- api and worker run as the image's unprivileged `argus` user with `cap_drop: [ALL]`. The worker adds back only `NET_RAW`, matching nmap's file capability; `NMAP_PRIVILEGED=1` makes nmap use it (without it nmap silently falls back to a connect scan). Don't add `no-new-privileges` to the worker: it blocks that file capability. Templates live in the image at `/opt/nuclei-templates` (no volume, so the pinned version is what runs).
 - Published ports in `docker-compose.yml` bind to `127.0.0.1` only; Postgres, Redis and Juice Shop are not published. Wider exposure is opt-in via `docker-compose.override.yml.example`.
 
 ## 5. Commands

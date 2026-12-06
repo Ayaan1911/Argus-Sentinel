@@ -152,6 +152,8 @@ All three are backed by **`argus-intelligence/`**, a 46-entry JSON knowledge bas
 - **SSRF target validation** — submitted targets are resolved and rejected with a `422` before any scan is dispatched if they resolve to a loopback, link-local (including the `169.254.169.254` cloud metadata address), private, reserved, or multicast address. The bundled `juice-shop` container is explicitly allowlisted as the intended local target.
 - **Rate limiting** — scan creation (`POST /api/v1/scans/`) is limited to 5 requests/minute per client.
 - **CORS** — restricted to the origins listed in `ALLOWED_ORIGINS` (`.env`), not wide open.
+- **Least-privilege containers** — the API and worker run as an unprivileged user with every Linux capability dropped. The worker gets back only `NET_RAW`, which the nmap binary alone holds as a file capability, so nmap still runs real SYN scans.
+- **Non-intrusive scanning** — Nuclei runs only exposure, misconfiguration and technology templates, with attack-payload tags and 15 attack-shaped template IDs excluded (`backend/app/scanners/nuclei.py`).
 
 ## Frontend
 
@@ -176,7 +178,7 @@ Scan lists, completed-target history, and finding lists return 50 rows by defaul
 | Task queue | Celery + Redis |
 | Database | PostgreSQL 15 (SQLAlchemy ORM, no raw SQL) |
 | Frontend | React 18 + Vite + Tailwind CSS |
-| Scanners | subfinder, ProjectDiscovery httpx, nmap, nuclei |
+| Scanners | subfinder 2.17.0, ProjectDiscovery httpx 1.13.0, nmap 7.993, nuclei 3.11.1 with nuclei-templates 10.5.4, each pinned in `backend/Dockerfile` and checked against its published SHA-256 |
 | Containers | Docker Compose |
 
 ## Real Scan Output

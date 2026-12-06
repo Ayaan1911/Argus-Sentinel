@@ -12,7 +12,14 @@ Three things stand between "careful demo" and "secure tool":
 2. **The headline feature, risk scoring, mis-scores every Nuclei vulnerability.** The reasoning engine reads `severity` from the top level of the record, but Nuclei puts it in `info.severity`. Every Nuclei finding (critical, high or low) is stored as **1.0 / informational** with confidence **1.0 / "confirmed"**. This was confirmed against the real parser and a real scan. A test fixture hides the bug by adding a top-level `severity` key that real Nuclei output never has.
 3. **The bundled scanner binaries are 2024-era builds.** They are compiled with Go 1.21 and 1.22 and parse attacker-controlled HTTP, TLS and DNS responses by design. Trivy reports 53 (httpx), 73 (nuclei) and 57 (subfinder) HIGH/CRITICAL issues, including CRITICAL Go `crypto/tls` CVE-2025-68121. The containers also run as root.
 
-**Totals: 39 findings — 0 CRITICAL, 4 HIGH (AS-1, SC-1, DI-1, CL-1), 19 MEDIUM, 16 LOW.** A follow-up pass found one more HIGH that this report missed: AS-16, Nuclei sending active attack payloads. It is now fixed; see "Correction" below. **Status update, later passes on this branch:** CL-1, AS-1 and DI-1 are fixed; see each finding's Status line.
+**Totals: 39 findings — 0 CRITICAL, 4 HIGH (AS-1, SC-1, DI-1, CL-1), 19 MEDIUM, 16 LOW.** A follow-up pass found one more HIGH that this report missed: AS-16, Nuclei sending active attack payloads. It is now fixed; see "Correction" below. **Status update, later passes on this branch:** CL-1, AS-1, DI-1, SC-1, SC-2 and DI-2 are fixed; see each finding's Status line.
+
+The SC-1 pass also fixed intelligence-library mismapping that this report did not list. `processor.py` scored Nuclei findings on generic tags (`exposure`, `config`, `misconfig`), with ties broken by load order. Of the 3,183 loaded templates:
+- 1,178 got directory-listing guidance;
+- 377 got missing-security-headers guidance;
+- 254 got CI/CD-config guidance, including Juice Shop's Prometheus `/metrics` finding.
+
+Matching now uses only tags distinctive to one entry. The SSH and Apache fallbacks no longer fire on substrings or the broad `apache` tag. Technology lookup now also matches the names httpx reports (`Apache HTTP Server`, `Apache Tomcat`).
 
 None of these is a remote unauthenticated compromise of a properly deployed **demo**, so nothing here is rated CRITICAL. However, finding 1 becomes "exploitable now" the moment the default self-hosted stack runs on any network you don't fully trust. Treat it as **urgent before anyone follows the README on a VPS**. The repository itself also lacks basic public-project controls: no branch protection on `main`, Dependabot disabled, and no `SECURITY.md`.
 
@@ -53,6 +60,12 @@ None of these is a remote unauthenticated compromise of a properly deployed **de
 - **Final state, measured:**
   - `nuclei -tl` lists **3,189** templates: 3,302 → 3,195 after the tag exclusion, then 3,189 after the ID exclusion.
   - Request dump with the final argv: 5,315 requests from 1,984 templates. The six excluded IDs sent **0** requests. There are no SQLi, `<script>`, traversal-exploit, command-injection, JNDI or cloud-metadata payloads.
+    - **Correction (SC-1 pass, 2026-12-06): the traversal part of this claim was wrong.** The search only caught `../` file reads. Re-running the same dump on the old engine, and sweeping every request line for `..`, found 9 templates still sending path-traversal exploits:
+      - nginx alias off-by-slash (`git-config-nginxoffbyslash`, `GET /images../.git/config`);
+      - `..;/` and `/%20../` auth-bypass and file-read paths (`tomcat-scripts`, `aem-crx-bypass`, `aem-secrets`, `caucho-resin-info-disclosure`, `zhiyuan-oa-unauthorized`, `hikvision-env`, `java-melody-exposed`);
+      - a `FilePath=../` read (`jinhe-oa-c6-upload-lfi`).
+
+      Their only tags are `exposure`, `misconfig` and `vuln`. All 9 are now excluded by ID; see SC-1.
 - **What remains, judged not attack traffic:**
   - `wp-sym404` requests a fixed directory-listing path that happens to contain `etc/passwd`. It is not a traversal.
   - A few CORS, Host-header and autodiscover checks put an `oast.pro` hostname in a header or parameter. Interactsh is off, so nothing calls back.
@@ -65,6 +78,10 @@ None of these is a remote unauthenticated compromise of a properly deployed **de
 - **After:** three consecutive real API scans of Juice Shop each completed in about 2 minutes of Nuclei time with the same 13 template matches. None reported an early stop.
 - **The safety net kept:** the stage still compares requests sent with requests planned (from Nuclei's `-stats`) and reports `stopped early` if under 90 % were sent.
 - **Revisit with SC-1:** after the scanner upgrade, check whether a newer Nuclei build counts host errors per port. If it does, a real per-host cap may be worth reinstating.
+- **Re-tested on v3.11.1 (SC-1 pass): fixed upstream, `-nmhe` kept.**
+  - **Without `-nmhe`:** two runs against Juice Shop each logged `Skipped juice-shop:5814 from target list as found unresponsive permanently` (the dead port only), then finished the `:3000` scan: 13 matches, 100 %, 5,353–5,359 of 5,330 planned requests sent.
+  - **With `-nmhe`:** a run against an unresponsive address (`192.0.2.1`, RFC 5737 TEST-NET) took 1:56 (7,839 errors), about 13 % of the 900 s stage timeout.
+  - **Decision:** per-host skipping would save little, so no per-host error cap was reinstated. The stopped-early safety net remains.
 
 ## Part A — Current reality
 
@@ -221,11 +238,55 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
 - **How confirmed:** Trivy (`aquasec/trivy:latest`, vuln DB as of 2026-12-06) against the freshly built `argus-audit-api` image.
 - **Fix:** Upgrade to current releases, verify checksums (next finding), and add a Trivy image scan to CI with a severity gate.
 - **Follow-up tied to this upgrade:** Nuclei host skipping is currently disabled (`-nmhe`) because v3.3.9 treats different ports of one host as one target (see "Nuclei v3.3.9 host-error skipping misbehaves" in the Correction section). After upgrading, re-test that behavior and decide whether to bring back a per-host error cap.
+- **Status (2026-12-06, SC-1 pass): fixed** on this branch, with residuals below.
+  - **Versions, before → after:**
+
+    | Component | Before | After |
+    |---|---|---|
+    | subfinder | 2.6.6 | 2.17.0 |
+    | httpx | 1.6.5 | 1.13.0 |
+    | nuclei | 3.3.9 | 3.11.1 |
+    | nmap | 7.95 (Debian package) | 7.993 (built from the upstream source release) |
+    | nuclei-templates | 10.5.4, unpinned and stored in a named volume | 10.5.4, pinned and baked into the image |
+
+    Each is the latest stable release on 2026-12-06. Every download is checked against its published SHA-256 (SC-2).
+  - **Nuclei's default exclusions.** As a non-root user, Nuclei reads `.nuclei-ignore` (default-skipped tags `dos`, `fuzz`, `bruteforce`, `local` and `txt-service`, plus weak-matcher files) from `~/.config/nuclei`, which only the old root `-update-templates` step had filled. Without it, 10 more templates load (open-proxy, fuzzing, backup-file). The image now installs the file from the pinned templates.
+  - **Least privilege:**
+    - api and worker run as uid 10001 (`argus`) with `cap_drop: [ALL]`. The API also has `no-new-privileges`.
+    - The worker adds back only `NET_RAW`, matching nmap's `cap_net_raw+eip` file capability, and `NMAP_PRIVILEGED=1` is set.
+    - `NET_ADMIN` was tested and is not needed. `no-new-privileges` is not set on the worker: with it, nmap fails with "Couldn't open a raw socket".
+    - Without `NMAP_PRIVILEGED`, nmap silently falls back to a connect scan. Without `NET_RAW`, the kernel refuses to run nmap, which `run_subprocess` now reports as a failed stage instead of raising.
+  - **How verified:**
+    - **nmap, under the production restrictions** (`CapBnd 0x2000`): it printed `Initiating SYN Stealth Scan` against Juice Shop and scanme.nmap.org. The open ports match the pre-upgrade root baseline exactly: Juice Shop 3000; scanme 22, 80, 9929 and 31337, with identical OpenSSH and Apache versions.
+    - **Nuclei exclusions:** all 16 `-etags` tags still exist (3–1,470 templates each), and all 6 excluded IDs exist under the same names. The app's argv now loads 3,183 templates (old engine: 3,190). The only templates new to this engine were 2 `headless/` tech detections, which never run without `-headless`. The request dump on the new engine found 9 more traversal templates (see the correction under AS-16), now excluded by ID. The final dump has no SQLi, `<script>`, command-injection, traversal-exploit or cloud-metadata payloads, and the 15 excluded IDs sent 0 requests.
+    - **Real scans:** four API scans of Juice Shop (three on the first build, one on the final image) each completed in about 2:15 with 15 findings and the same 13 Nuclei matches as before the upgrade, from the same 6 templates. Only the URL `swagger-api` matched first (`swagger.json` or `swagger.yaml`) varied between runs. The demo overlay also ran a full scan (13 matches) as the non-root user without the source bind mount.
+  - **Trivy** (`aquasec/trivy` 0.77.0, DB 2026-12-06 07:04 UTC), worker image, before → after:
+
+    | Severity | Before | After |
+    |---|---|---|
+    | CRITICAL | 8 | 0 |
+    | HIGH | 263 | 104 |
+    | MEDIUM | 426 | 116 |
+    | LOW | 311 | 77 |
+    | UNKNOWN | 32 | 14 |
+    | **Total** | **1,040** | **311** |
+
+    httpx is now clean.
+  - **Residual HIGH (104):**
+    - **47 in Debian packages** (util-linux family, sqlite). No fixed version is published yet. The image applies Debian's security updates at build time, which removed the 7 fixable ones (OpenSSL, zstd).
+    - **28 in nuclei and 29 in subfinder.** Go stdlib and module CVEs that have fixes in newer Go and module versions, but these are already the latest upstream releases. Fixing them means rebuilding the tools from source with a newer Go toolchain, which would replace the checksum-verified official binaries. Not done; wait for upstream releases.
+    - **Python:** 0 (the 2 HIGH vendored in setuptools were fixed by upgrading it).
+    - A Trivy gate in CI is not added yet.
 
 **SC-2 [MEDIUM] `backend/Dockerfile:9-30` — Binaries and templates are downloaded without integrity checks.**
 - **Description:** The binaries are fetched over HTTPS with `wget` but no checksum or signature verification. Nuclei templates are fetched unpinned at build time with `|| true`, so a failed download produces an image with no templates while the build still "succeeds".
 - **How confirmed:** Read the Dockerfile.
 - **Fix:** Pin a SHA-256 for each zip (ProjectDiscovery publishes `*_checksums.txt`), pin the templates to a release tag, and fail the build when they are missing.
+- **Status (2026-12-06, SC-1 pass): fixed.**
+  - `backend/Dockerfile` pins each version with its SHA-256 and runs `sha256sum -c`, which fails the build on a mismatch. The hashes come from the releases' `*_checksums.txt` files (and `nmap.org/dist/sigs` for nmap).
+  - The templates tarball is pinned to `v10.5.4` with the hash from `nuclei-templates-10.5.4_checksums.txt`. Its extraction fails the build if missing (no `|| true`).
+  - All five checks printed `OK` during the build.
+  - The templates now live in the image, not a named volume; a volume would keep serving an old copy after an image upgrade.
 
 **SC-3 [MEDIUM] `backend/requirements.txt:1-15` — Python dependencies are unpinned.**
 - **Description:** 13 of 15 dependencies are unpinned, with no lockfile or hashes. Every build pulls whatever is newest. The pip-audit result below is valid only for the set resolved on 2026-12-06 (fastapi 0.165.2, starlette 1.10.0, SQLAlchemy 2.1.10, celery 5.7.0, …). Test-only packages (`pytest`, `httpx2`) are installed into the production image.
@@ -279,6 +340,12 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
 - **Description:** The API and worker run as uid 0. In self-hosted mode the worker mounts `./backend:/app` read-write while running nmap and nuclei against hostile targets as root. A scanner exploit could therefore modify host source code. No `cap_drop`, `read_only` or `no-new-privileges` is set.
 - **How confirmed:** `docker compose exec api id` → `uid=0(root)`; read the Compose file.
 - **Fix:** Add a non-root `USER` (nmap `-sV` works without root), mount `:ro`, and add `cap_drop: [ALL]` plus `security_opt: [no-new-privileges:true]`.
+- **Status (2026-12-06, SC-1 pass): fixed, with one deliberate exception.**
+  - api and worker run as uid 10001 with `cap_drop: [ALL]`; the worker adds back only `NET_RAW` for nmap.
+  - The worker's source, intelligence and scripts mounts are now `:ro`; writing to `/app` fails with "Read-only file system". Celery beat's schedule moved to `/tmp`.
+  - The API has `no-new-privileges`. The worker does not, because it would block nmap's file capability (tested; see SC-1).
+  - The API's own bind mount stays writable, for `uvicorn --reload` in development; the API runs no scanners.
+  - Postgres, Redis and Juice Shop containers were not changed.
 
 **DI-3 [MEDIUM] `docker-compose.yml:5-6, 16-22` — Redis has no authentication and Postgres uses `postgres/postgres`, on the same network as Juice Shop.**
 - **Description:** This applies to both the self-hosted default network and the demo's `private` network. Juice Shop is a deliberately vulnerable app with SSRF-style challenges. Anything that can talk to Redis can enqueue Celery tasks or tamper with results. `run_scan` re-validates targets, which limits the impact.

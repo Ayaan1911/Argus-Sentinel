@@ -180,3 +180,55 @@ if __name__ == "__main__":
 
     print(f"=== Results: {passed} passed, {failed} failed ===")
     sys.exit(0 if failed == 0 else 1)
+
+
+# --- SC-1 upgrade re-check (2026-12-06): real template ids/names/tags from
+# nuclei-templates v10.5.4. Generic tags ("exposure", "config", "misconfig")
+# used to decide matches, with ties broken by load order. ---
+def _key(entry):
+    data = processor.loader.data
+    return next((f"{c}/{k}" for c, d in data.items() for k, v in d.items() if v is entry), None)
+
+
+def test_prometheus_metrics_gets_debug_endpoint_guidance_not_cicd():
+    raw = {"info": {"name": "Prometheus Metrics - Detect",
+                    "tags": ["exposure", "prometheus", "hackerone", "config", "vuln"]}}
+    entry = processor._match_vuln_entry(raw, "Prometheus Metrics - Detect: http://juice-shop:3000/metrics")
+    assert _key(entry) == "vulnerabilities/info_disclosure_debug"
+
+
+def test_generic_exposure_tag_alone_matches_nothing():
+    # backup-directory-listing went to directory_listing; most "exposure"-only
+    # templates did, whatever they detect.
+    raw = {"info": {"name": "Joomla! Database File List", "tags": ["exposure", "joomla", "database", "edb", "vuln"]}}
+    assert processor._match_vuln_entry(raw, "Joomla! Database File List: http://t") is None
+
+
+def test_misconfig_tag_alone_is_not_missing_security_headers():
+    raw = {"info": {"name": "Apache CouchDB - Unauthenticated Access",
+                    "tags": ["apache", "couchdb", "unauth", "misconfig", "vuln"]}}
+    assert processor._match_vuln_entry(raw, "Apache CouchDB - Unauthenticated Access: http://t") is None
+
+
+def test_distinctive_tag_still_matches():
+    raw = {"info": {"name": "Git Configuration - Detect", "tags": ["config", "git", "exposure", "vuln"]}}
+    assert _key(processor._match_vuln_entry(raw, "Git Configuration - Detect: http://t")) == "vulnerabilities/exposed_git"
+
+
+def test_apache_tag_on_other_products_is_not_apache_httpd():
+    raw = {"info": {"name": "Apache CouchDB - Unauthenticated Access", "tags": ["apache", "couchdb", "misconfig"]}}
+    assert processor._fallback_service_entry(raw, "Apache CouchDB - Unauthenticated Access: http://t") is None
+    httpd = {"info": {"name": "Apache HTTP Server Test Page", "tags": ["tech", "apache", "discovery"]}}
+    assert _key(processor._fallback_service_entry(httpd, "Apache HTTP Server Test Page: http://t")) == "technologies/apache"
+
+
+def test_rsshub_is_not_ssh():
+    raw = {"info": {"name": "RSSHub Detect", "tags": ["tech", "rsshub", "discovery"]}}
+    assert processor._fallback_service_entry(raw, "RSSHub Detect: http://t") is None
+
+
+def test_httpx_tech_names_reach_technology_entries():
+    # What httpx -td reports (scanme.nmap.org, httpx 1.6.5 and 1.13.0 alike).
+    assert _key(processor.loader.get_technology("Apache HTTP Server")) == "technologies/apache"
+    assert _key(processor.loader.get_technology("Apache Tomcat")) == "technologies/tomcat"
+    assert _key(processor.loader.get_technology("apache")) == "technologies/apache"

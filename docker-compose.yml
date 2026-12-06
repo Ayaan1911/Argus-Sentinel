@@ -38,9 +38,12 @@ services:
       - ./backend:/app
       - ./argus-intelligence:/argus-intelligence
       - ./scripts:/scripts
-      - nuclei_templates:/root/nuclei-templates
     env_file:
       - .env
+    # Runs as the image's unprivileged user (backend/Dockerfile) and needs no
+    # Linux capabilities at all.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       db:
         condition: service_healthy
@@ -54,14 +57,25 @@ services:
     # (see scan_tasks.py's beat_schedule / prune_demo_scans) — fine for a
     # single worker instance; move beat to its own service first if this
     # worker is ever scaled to multiple replicas.
-    command: celery -A app.tasks.celery_app worker --loglevel=info -B
+    # The beat schedule file goes in /tmp: the unprivileged user cannot write
+    # to /app in the demo image (no source bind mount there).
+    command: celery -A app.tasks.celery_app worker --loglevel=info -B -s /tmp/celerybeat-schedule
+    # Read-only: the worker runs scanners against hostile targets, so it must
+    # not be able to modify the host's source tree.
     volumes:
-      - ./backend:/app
-      - ./argus-intelligence:/argus-intelligence
-      - ./scripts:/scripts
-      - nuclei_templates:/root/nuclei-templates
+      - ./backend:/app:ro
+      - ./argus-intelligence:/argus-intelligence:ro
+      - ./scripts:/scripts:ro
     env_file:
       - .env
+    # Unprivileged user, every capability dropped except NET_RAW, which nmap
+    # needs for SYN scans (granted to the nmap binary as a file capability in
+    # backend/Dockerfile; NET_ADMIN was tested and is not needed). Without
+    # NET_RAW here the kernel refuses to run nmap at all.
+    # no-new-privileges is deliberately NOT set: it stops nmap picking up that
+    # file capability ("Couldn't open a raw socket", tested 2026-12-06).
+    cap_drop: [ALL]
+    cap_add: [NET_RAW]
     depends_on:
       db:
         condition: service_healthy
@@ -87,4 +101,3 @@ services:
 
 volumes:
   postgres_data:
-  nuclei_templates:

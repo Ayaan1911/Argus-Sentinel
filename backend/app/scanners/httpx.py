@@ -56,9 +56,10 @@ def _detect_outdated_tech(tech_list: list) -> bool:
 
 
 # Web apps commonly run on these non-standard ports too (juice-shop's default
-# is 3000). httpx's own "-ports" flag is broken in the pinned v1.6.5 binary
-# (it mis-parses bare hostnames into a malformed URL), so the candidate
-# host:port URLs are built here instead and fed to httpx directly via stdin.
+# is 3000). httpx's own "-ports" flag was broken in v1.6.5 (it mis-parsed
+# bare hostnames into a malformed URL), so the candidate host:port URLs are
+# built here and fed to httpx via stdin. Kept on v1.13.0: it works, and the
+# probed ports don't depend on httpx's flag parsing.
 EXTRA_PORTS = (3000, 8000, 8080, 8888)
 
 

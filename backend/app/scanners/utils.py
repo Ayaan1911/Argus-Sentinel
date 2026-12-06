@@ -83,6 +83,11 @@ async def run_subprocess(command: list[str], timeout: int = 300, input_bytes: by
         )
     except FileNotFoundError:
         return "", "", {"status": "no_binary", "detail": f"{command[0]} not found"}
+    except PermissionError:
+        # e.g. nmap carries a CAP_NET_RAW file capability the container was not
+        # given (docker-compose.yml cap_add), so the kernel refuses to exec it.
+        return "", "", {"status": "failed",
+                        "detail": f"{command[0]}: not permitted to run (missing container capability?)"}
 
     out, err = [], []
     readers = asyncio.gather(_drain(proc.stdout, out), _drain(proc.stderr, err))

@@ -5,12 +5,17 @@ from app.scanners.utils import normalize_target, run_subprocess
 
 logger = logging.getLogger(__name__)
 
+# Templates are selected by these tags, so every loaded template carries at
+# least one of them (processor.py therefore ignores them when matching).
+SELECT_TAGS = "exposure,misconfig,tech"
+
 # Argus stays non-intrusive: "-tags" loads any template carrying ANY listed
 # tag, which on 2026-12-06 pulled in 93 attack-payload templates (e.g.
 # sitemap-sql-injection sends SLEEP() payloads). These tags mark templates
 # that inject payloads, plant callbacks or write to the target; "-etags" wins
 # over "-tags". Checked with `nuclei -tl` (v3.3.9): 3302 -> 3195 templates,
-# none of them carrying a tag from this list.
+# none of them carrying a tag from this list. Re-checked on v3.11.1 with
+# templates v10.5.4: every tag still exists; the full argv loads 3183.
 EXCLUDE_TAGS = ",".join([
     "intrusive", "sqli", "xss", "ssrf", "rce", "lfi", "oast", "redirect",
     "traversal", "injection", "poisoning", "fileupload", "file-upload", "upload",
@@ -26,6 +31,13 @@ EXCLUDE_TAGS = ",".join([
 EXCLUDE_IDS = ",".join([
     "CVE-2021-26294", "ecology-info-leak", "web-config", "prometheus-log",
     "waf-detect", "honeypot-detect",
+    # Path-traversal exploits found in the SC-1 upgrade's request dump (v3.11.1,
+    # templates v10.5.4; the old engine sent them too): nginx alias off-by-slash
+    # (/images../.git/config), "..;/" and "/%20../" auth-bypass or file-read
+    # paths, and a FilePath=../ LFI. Tagged only exposure/misconfig/vuln.
+    "git-config-nginxoffbyslash", "tomcat-scripts", "aem-crx-bypass",
+    "caucho-resin-info-disclosure", "zhiyuan-oa-unauthorized", "hikvision-env",
+    "jinhe-oa-c6-upload-lfi", "java-melody-exposed", "aem-secrets",
 ])
 
 # Complete runs took up to ~450 s (scanme.nmap.org, 2026-12-06), so 900 s
@@ -48,7 +60,8 @@ def _final_stats(stderr: str) -> dict | None:
 # Share of planned requests a complete run sends. Measured 2026-12-06:
 # complete runs sent 96.3% (Juice Shop, 5511/5720) and 96.8% (scanme, 5539/5720),
 # because some templates stop after a first non-match. Runs where nuclei
-# skipped the host sent 4.8-27%.
+# skipped the host sent 4.8-27%. On v3.11.1 complete Juice Shop runs send
+# slightly more than planned (5369/5330), so the threshold still holds.
 # ponytail: ratio heuristic. If a nuclei upgrade reports skips directly, use that.
 COMPLETE_RUN_MIN_RATIO = 0.9
 
@@ -84,10 +97,10 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
     command += [
         "-jsonl", "-silent",
         "-severity", "info,low,medium,high,critical",
-        "-tags", "exposure,misconfig,tech",
+        "-tags", SELECT_TAGS,
         "-etags", EXCLUDE_TAGS,
         "-eid", EXCLUDE_IDS,
-        "-t", "/root/nuclei-templates",
+        "-t", "/opt/nuclei-templates",  # version pinned in backend/Dockerfile
         # Anti-bot: spoof a real browser so WAF/CDN fingerprinting doesn't block us
         "-H", "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
         # Rate-limit to 50 req/s — avoids 429s from rate-limited targets like github.com
@@ -101,11 +114,11 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
         "-dr",  # templates cannot redirect the worker outside the validated scope
         # Skip update check at runtime
         "-duc",
-        # No host skipping. v3.3.9 drops the whole target on the first
-        # "connection refused" to ANY port of the host (e.g. a template probing
-        # :8081 ends the :3000 scan), whatever -mhe is. The stage timeout is
-        # the backstop instead. Re-evaluate a per-host cap after the scanner
-        # upgrade (audit SC-1).
+        # No host skipping. v3.3.9 dropped the whole target on the first
+        # "connection refused" to ANY port of the host. v3.11.1 fixes that (it
+        # now skips only the dead host:port), but host skipping saves little:
+        # a fully unresponsive address took 116 s with -nmhe (2026-12-06), far
+        # inside the 900 s stage timeout, which stays the backstop.
         "-nmhe",
         # End-of-run totals as JSON on stderr (stdout stays pure findings JSONL);
         # the long interval means effectively only the final line is printed.

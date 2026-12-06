@@ -74,7 +74,7 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
     hostnames = [normalize_target(t) for t in targets]
     logger.info(f"Starting nmap scan for {len(hostnames)} target(s)")
     command = [
-        "/usr/bin/nmap", "-sV", "--script=default,ssh-auth-methods,banner,redis-info",
+        "/usr/local/bin/nmap", "-sV", "--script=default,ssh-auth-methods,banner,redis-info",
         "-T4", "--open", "-oX", "-", *hostnames,
     ]
     findings = []
