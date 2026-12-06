@@ -119,6 +119,17 @@ for line in open("/proc/self/status"):
     if line.startswith(("CapEff", "CapBnd")):
         k, v = line.split(); caps[k.rstrip(":")] = int(v, 16)
 out["caps"] = {k: {"net_admin": bool(v >> 12 & 1), "net_raw": bool(v >> 13 & 1)} for k, v in caps.items()}
+# nf_tables (what iptables uses on current kernels): even listing the tables needs
+# CAP_NET_ADMIN; the kernel answers with an ack carrying -EPERM (1).
+try:
+    ns = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, 12)   # NETLINK_NETFILTER
+    ns.settimeout(3)
+    ns.send(struct.pack("=IHHII", 20, 0x0a01, 0x1 | 0x4 | 0x300, 1, 0) + struct.pack("=BBH", 0, 0, 0))   # NFT_MSG_GETTABLE, dump
+    data = ns.recv(65536)
+    out["nft"] = -struct.unpack("=i", data[16:20])[0] if struct.unpack("=H", data[4:6])[0] == 2 else "listed"
+except OSError as e:
+    out["nft"] = e.errno
+# The legacy iptables interface, where the kernel has it (92 = not built in).
 s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 try:
     s.setsockopt(socket.SOL_IP, 64, b"\0" * 512)   # IPT_SO_SET_REPLACE
@@ -197,7 +208,11 @@ def main() -> int:
     w = run_probe(args.worker, image, None, config)
     ok(not w["caps"]["CapBnd"]["net_admin"] and w["caps"]["CapBnd"]["net_raw"],
        f"the worker's bounding set has NET_RAW and no NET_ADMIN, so no process in it can gain it ({w['caps']})")
-    ok(w["setsockopt"] == 1, f"a netfilter replace-table call from the worker is refused with EPERM (got {w['setsockopt']})")
+    ok(w["nft"] == 1, f"an nf_tables request from the worker (even listing the tables) is refused with EPERM (got {w['nft']})")
+    ok(w["setsockopt"] in (1, 92), f"a legacy iptables replace-table call from the worker is refused (EPERM) or not offered by the kernel (ENOPROTOOPT): {w['setsockopt']}")
+    ctl = json.loads(docker("run", "--rm", "-i", "--user", "0", "--cap-add", "NET_ADMIN", "--entrypoint", "python", image, "-I", "-c", PROBE,
+                            stdin=json.dumps({"probes": [], "peers": []})).stdout.strip().splitlines()[-1])
+    ok(ctl["nft"] == "listed", "positive control: the same request from a container that does hold NET_ADMIN is answered (so the refusal above is the missing capability)")
     r = docker("run", "--rm", "--network", f"container:{args.worker}", "--cap-drop", "ALL", "--cap-add", "NET_RAW", "--user", "0",
                "--entrypoint", "iptables", ginfo_all["Config"]["Image"], "-F", "OUTPUT", check=False)
     ok(r.returncode != 0, f"the guard's own iptables binary, run as root with only NET_RAW in the worker's namespace, cannot flush the rules ({(r.stderr or r.stdout).strip()[:80]})")
