@@ -2,6 +2,10 @@
   "service": "Memcached",
   "port": 11211,
   "protocol": "TCP/UDP",
+  "nmap_service_names": [
+    "memcache",
+    "memcached"
+  ],
   "purpose": "In-memory key-value caching service, used to reduce database load by caching frequently-read data.",
   "risk_level": "High",
   "description": "Memcached has no built-in authentication by default and was designed to be used only on a trusted internal network. An instance reachable from the internet allows anyone to read, write, or flush cached data, and — if UDP is enabled — can be abused as a massive DDoS amplification vector (amplification factors over 50,000x have been observed).",
@@ -37,18 +41,29 @@
     "security_team": "Any memcached instance reachable from outside the application's own VPC/subnet should be treated as a critical misconfiguration — audit firewall rules across all caching infrastructure."
   },
   "correlation_rules": {
-    "amplifies": ["no_authentication", "internet_facing"],
+    "amplifies": [
+      "no_authentication",
+      "internet_facing"
+    ],
     "requires": [],
-    "mitigates": ["firewall_restricted"]
+    "mitigates": [
+      "firewall_restricted"
+    ]
   },
   "learning_resources": [
     "https://github.com/memcached/memcached/wiki/ConfiguringServer#authentication",
     "https://www.cloudflare.com/learning/ddos/memcached-ddos-attack/"
   ],
-  "related_findings": ["no_authentication", "open_database_no_auth"],
-  "mitre_attack": ["T1498.001", "T1213"],
+  "related_findings": [
+    "no_authentication",
+    "open_database_no_auth"
+  ],
+  "mitre_attack": [
+    "T1498.001",
+    "T1213"
+  ],
   "risk_weight": 7,
-  "version": "1.0",
-  "last_updated": "2026-09-11",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

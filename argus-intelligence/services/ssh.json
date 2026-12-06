@@ -2,6 +2,9 @@
   "service": "SSH",
   "port": 22,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "ssh"
+  ],
   "purpose": "Secure shell access for remote administration.",
   "risk_level": "High",
   "description": "Secure Shell (SSH) is a cryptographic network protocol for operating network services securely over an unsecured network.",
@@ -68,7 +71,7 @@
   ],
   "risk_weight": 7,
   "min_secure_version": "7.4",
-  "version": "1.0",
-  "last_updated": "2026-06-08",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

@@ -2,6 +2,9 @@
   "service": "PostgreSQL",
   "port": 5432,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "postgresql"
+  ],
   "purpose": "Open-source relational database.",
   "risk_level": "High",
   "description": "PostgreSQL is a powerful, open source object-relational database system.",
@@ -61,7 +64,7 @@
   ],
   "risk_weight": 8,
   "min_secure_version": "12.0",
-  "version": "1.0",
-  "last_updated": "2026-07-05",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

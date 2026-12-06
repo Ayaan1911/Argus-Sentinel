@@ -41,6 +41,12 @@ class IntelligenceLoader:
     def get_service(self, name: str):
         return self.data["services"].get(name.lower())
 
+    def match_nmap_service(self, nmap_name: str):
+        """The services/ entry whose nmap_service_names lists the name nmap reported."""
+        key = (nmap_name or "").lower()
+        return next((e for e in self.data["services"].values()
+                     if key in e.get("nmap_service_names", [])), None) if key else None
+
     def get_technology(self, name: str):
         # By file name ("apache"), or by the entry's own "service" name, which
         # is what httpx's tech detection reports ("Apache HTTP Server",

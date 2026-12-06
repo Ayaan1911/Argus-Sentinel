@@ -2,6 +2,10 @@
   "service": "IMAP",
   "port": 143,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "imap",
+    "imaps"
+  ],
   "purpose": "Internet Message Access Protocol, used by mail clients to retrieve and manage email stored on a mail server.",
   "risk_level": "Medium",
   "description": "IMAP on the plaintext port 143 (as opposed to IMAPS on 993) can transmit login credentials and full email content unencrypted unless STARTTLS is negotiated and enforced. Weak or missing brute-force protection also makes password-guessing attacks practical.",
@@ -37,7 +41,10 @@
     "security_team": "Audit all mail infrastructure for STARTTLS enforcement and lockout policy, and prefer disabling plaintext IMAP where client compatibility allows."
   },
   "correlation_rules": {
-    "amplifies": ["no_authentication", "password_auth_enabled"],
+    "amplifies": [
+      "no_authentication",
+      "password_auth_enabled"
+    ],
     "requires": [],
     "mitigates": []
   },
@@ -45,10 +52,15 @@
     "https://www.rfc-editor.org/rfc/rfc3501",
     "https://www.rfc-editor.org/rfc/rfc2595"
   ],
-  "related_findings": ["info_disclosure_debug"],
-  "mitre_attack": ["T1110", "T1040"],
+  "related_findings": [
+    "info_disclosure_debug"
+  ],
+  "mitre_attack": [
+    "T1110",
+    "T1040"
+  ],
   "risk_weight": 4,
-  "version": "1.0",
-  "last_updated": "2026-09-11",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

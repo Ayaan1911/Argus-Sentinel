@@ -2,6 +2,9 @@
   "service": "SNMP",
   "port": 161,
   "protocol": "UDP",
+  "nmap_service_names": [
+    "snmp"
+  ],
   "purpose": "Simple Network Management Protocol for monitoring.",
   "risk_level": "High",
   "description": "SNMP is used for collecting information from, and configuring, network devices, such as servers, printers, hubs, switches, and routers.",
@@ -56,7 +59,7 @@
     "T1082"
   ],
   "risk_weight": 7,
-  "version": "1.0",
-  "last_updated": "2026-07-05",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

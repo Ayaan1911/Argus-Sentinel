@@ -69,6 +69,30 @@ None of these is a remote unauthenticated compromise of a properly deployed **de
 - **What remains, judged not attack traffic:**
   - `wp-sym404` requests a fixed directory-listing path that happens to contain `etc/passwd`. It is not a traversal.
   - A few CORS, Host-header and autodiscover checks put an `oast.pro` hostname in a header or parameter. Interactsh is off, so nothing calls back.
+- **Passive-scope pass (2026-12-06, after SC-1): rule written down, every loaded template re-read against it.**
+  - **The rule** (CLAUDE.md, "Nuclei passive scope"): Argus only observes. A template is excluded if its requests try to exploit, bypass a control, trick the server into reading or reaching something it shouldn't, inject attack-shaped input, or change state. It is judged by what the template sends, not by its tags or a payload list. The one list of exclusions, each with a reason, is `EXCLUDE_TAGS` and `EXCLUDE_IDS` in `nuclei.py`.
+  - **AEM:** `aem-gql-servlet` and `aem-default-get-servlet`, kept last pass as "selector syntax", are excluded. Their `///` and `;%0a` paths exist to slip past the AEM dispatcher. Seven more AEM templates used the same tricks (`.;%0aa.css`, `///`, `;x=`) and are excluded too, among them `aem-querybuilder-bypass`, which asks for password hashes.
+  - **Method:** each of the 3,183 loaded templates was parsed (method, path, raw request, headers, body, payload lists, TCP and JavaScript inputs). The 686 that were not a plain fixed-path GET were read individually.
+  - **Result:** 94 more template IDs excluded, plus the `default-login` tag (30 templates). Argus now loads 3,059 templates (was 3,183). The failures by kind:
+    - path tricks to get past filters (`%2e`, `;`, `///`, `%00`, `_method` and `X-HTTP-Method-Override` overrides);
+    - spoofed `X-Forwarded-For: 127.0.0.1` or `Host: localhost`;
+    - crafted session or auth tokens;
+    - injection payloads (a code-injection string, Solr parameter injection, a Fastjson `@type` probe, a null-byte path);
+    - memory over-read triggers (Citrix Bleed 1 and 2, CVE-2026-3055, Securepoint);
+    - logins with any credentials (default, hard-coded, guest, blank, anonymous; Postgres, TiDB, ClickHouse, VNC, SMB null session);
+    - requests that change state (creating or deleting users, registering accounts and devices, a password change and a password reset, a backup, a cache PURGE, a debugger command);
+    - requests that reach elsewhere (open HTTP and SOCKS proxy checks, imgproxy fetching an outside image, 16 templates that try a secret found on the target against GitHub, Stripe, Slack and others).
+
+    Notably, `nacos-create-user` creates and deletes a user while tagged `instrusive` (sic), so the `intrusive` exclusion never caught it.
+  - **Kept, with the reasoning:**
+    - Reading a page, file or endpoint in its normal form passes, even when the answer is sensitive: that is the finding.
+    - Read-only status calls on an interface that answers without a login also pass: Redis `INFO`, memcached `stats`, SAP `GetVersionInfo`, GraphQL introspection and fingerprinting, `web3_clientVersion`.
+    - CORS checks that send a foreign `Origin` pass: they read the server's policy and cause nothing server-side.
+    - `azure-domain-tenant` passes: it asks Microsoft, not the target, which tenant owns the domain.
+  - **Repeatable check:** `scripts/check_passive_scope.py` runs Nuclei with the production argv against Juice Shop through a logging proxy that *is* the target, so even raw requests that ignore `-proxy` are captured. It checks every request for injection, traversal (`../`, `..;/`, `/%20../` and others), cloud-metadata hosts, filter-bypass paths and spoofed headers, credentials, state-changing methods and other hosts. It fails on any hit not on its three-entry allowlist (`wp-sym404`, `cloudfoundry-detect`, `azure-domain-tenant`, each with its reason).
+    - Final run: 4,675 HTTP requests captured, every one within scope; 13 matches, the same templates as a production scan. A direct `-debug-req` run dumped 4,684 HTTP requests of 5,018 sent; the rest are TCP, SSH and other non-HTTP probes, outside what an HTTP proxy can see.
+    - CONTRIBUTING.md makes the check required after any Nuclei, template or flag change.
+  - **Side effect on the library:** the `default_credentials` entry is now matched by no loaded template (it was fed by the `default-login` family). The entry is kept pending a decision.
 
 ### Nuclei v3.3.9 host-error skipping misbehaves (found in the follow-up pass)
 
@@ -276,7 +300,10 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
     - **47 in Debian packages** (util-linux family, sqlite). No fixed version is published yet. The image applies Debian's security updates at build time, which removed the 7 fixable ones (OpenSSL, zstd).
     - **28 in nuclei and 29 in subfinder.** Go stdlib and module CVEs that have fixes in newer Go and module versions, but these are already the latest upstream releases. Fixing them means rebuilding the tools from source with a newer Go toolchain, which would replace the checksum-verified official binaries. Not done; wait for upstream releases.
     - **Python:** 0 (the 2 HIGH vendored in setuptools were fixed by upgrading it).
-    - A Trivy gate in CI is not added yet.
+    - **Trivy gate added (2026-12-06):** a CI job (`images`) builds the backend image (run by both api and worker), the self-hosted frontend image and the demo frontend image. It scans them with Trivy 0.77.0, pinned by digest, on every push, every pull request and weekly. It fails on any CRITICAL and writes HIGH and below to the job summary.
+      - The first local run found 2 CRITICAL in the self-hosted frontend image, both in the npm that ships with `node:20-alpine` (npm 10.8.2's bundled `tar` and `cross-spawn`). `frontend/Dockerfile` now installs npm 11.21.3, the newest that supports Node 20, which removes both.
+      - Gate counts (CRITICAL/HIGH): api+worker 0/104, frontend 0/34, frontend-demo 0/13.
+      - Node 20 itself reached end of life in April 2026; moving the frontend images to a current LTS is left for a separate change.
 
 **SC-2 [MEDIUM] `backend/Dockerfile:9-30` — Binaries and templates are downloaded without integrity checks.**
 - **Description:** The binaries are fetched over HTTPS with `wget` but no checksum or signature verification. Nuclei templates are fetched unpinned at build time with `|| true`, so a failed download produces an image with no templates while the build still "succeeds".
@@ -344,6 +371,12 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
   - api and worker run as uid 10001 with `cap_drop: [ALL]`; the worker adds back only `NET_RAW` for nmap.
   - The worker's source, intelligence and scripts mounts are now `:ro`; writing to `/app` fails with "Read-only file system". Celery beat's schedule moved to `/tmp`.
   - The API has `no-new-privileges`. The worker does not, because it would block nmap's file capability (tested; see SC-1).
+  - **Accepted trade-off (2026-12-06):** the worker runs without `no-new-privileges` because nmap needs raw sockets for SYN scans. They come from a `cap_net_raw+eip` file capability on the nmap binary, and `no-new-privileges` stops exec from granting file capabilities ("Couldn't open a raw socket"). The exposure is limited:
+    - The container's bounding set holds only `NET_RAW`, so no binary in it can gain anything more.
+    - nmap is the only file with a capability.
+    - The process runs as uid 10001 with the source mounts read-only.
+
+    The alternative, a connect scan without raw sockets, would lose SYN scanning. Recorded as accepted, not as an open finding.
   - The API's own bind mount stays writable, for `uvicorn --reload` in development; the API runs no scanners.
   - Postgres, Redis and Juice Shop containers were not changed.
 

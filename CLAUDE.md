@@ -10,7 +10,7 @@ This file is read automatically by Claude Code at the start of every session in 
 
 ## 1. Project Overview
 
-Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user submits a target domain, the backend runs subfinder, httpx, nmap, and nuclei against it, and a custom correlation/reasoning engine turns raw scanner output into risk-scored findings with audience-specific guidance (drawing on a 46-entry JSON intelligence library of known services, technologies, and vulnerabilities). It's built to be a genuinely usable local recon tool — for authorized testing of owned/permitted targets, with a bundled juice-shop container as the default safe local target — not a toy demo.
+Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user submits a target domain, the backend runs subfinder, httpx, nmap, and nuclei against it, and a custom correlation/reasoning engine turns raw scanner output into risk-scored findings with audience-specific guidance (drawing on a 45-entry JSON intelligence library of known services, technologies, and vulnerabilities). It's built to be a genuinely usable local recon tool — for authorized testing of owned/permitted targets, with a bundled juice-shop container as the default safe local target — not a toy demo.
 
 ## 2. Tech Stack
 
@@ -25,7 +25,7 @@ Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user 
 - `routers/` — FastAPI route handlers: `scans.py`, `findings.py`, `intelligence.py`
 - `scanners/` — one file per external tool: `subfinder.py`, `httpx.py`, `nmap.py`, `nuclei.py`, plus `processor.py` and `utils.py` for shared helpers
 - `engines/` — the scoring system: `reasoning.py`, `correlation.py`, `confidence.py`
-- `intelligence/` — loader reading `argus-intelligence/{services,technologies,vulnerabilities}/*.json` (46 files) into the scoring engine
+- `intelligence/` — loader reading `argus-intelligence/{services,technologies,vulnerabilities}/*.json` (45 files) into the scoring engine
 - `models/`, `schemas/` — SQLAlchemy models and Pydantic schemas
 - `tasks/` — Celery tasks, primarily `scan_tasks.py` which orchestrates the scan pipeline
 
@@ -45,6 +45,16 @@ Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user 
 - Reuse the existing `argus-intelligence/` JSON data for vulnerability/technology lookups rather than hardcoding new lookup tables inline.
 - The API key never goes in a `VITE_*` (or any other build-time) variable: Vite ships those to the browser. The browser calls same-origin `/api/v1`; self-hosted, the Vite dev server's proxy (`frontend/vite.config.js`) adds `X-API-Key` from its runtime `API_KEY` env. Demo mode requires no key (`dependencies/auth.py`).
 - api and worker run as the image's unprivileged `argus` user with `cap_drop: [ALL]`. The worker adds back only `NET_RAW`, matching nmap's file capability; `NMAP_PRIVILEGED=1` makes nmap use it (without it nmap silently falls back to a connect scan). Don't add `no-new-privileges` to the worker: it blocks that file capability. Templates live in the image at `/opt/nuclei-templates` (no volume, so the pinned version is what runs).
+- **Nuclei passive scope. Argus only observes.** A template is excluded if its requests:
+  - try to exploit;
+  - bypass a control (logging in with any credentials, spoofed client-IP or Host headers, path tricks such as `..;/`, `%2e`, `///` or `;%0a`);
+  - trick the server into reading or reaching something it shouldn't (file paths, other hosts, found secrets tried against third parties);
+  - inject attack-shaped input;
+  - change state on the target.
+
+  Judge by what the template sends, not by its tags or by a list of payload types. Reading a page, file or endpoint in its normal form passes even when the response is sensitive (that is the finding). Read-only status commands on an interface that answers without a login also pass (Redis `INFO`, SAP `GetVersionInfo`, GraphQL introspection).
+
+  The only list of exclusions is `EXCLUDE_TAGS` and `EXCLUDE_IDS` in `backend/app/scanners/nuclei.py`, each entry with a one-line reason. Add new exclusions there, nowhere else. After any change to Nuclei, its flags or the templates version, run `scripts/check_passive_scope.py` (see CONTRIBUTING.md).
 - Published ports in `docker-compose.yml` bind to `127.0.0.1` only; Postgres, Redis and Juice Shop are not published. Wider exposure is opt-in via `docker-compose.override.yml.example`.
 
 ## 5. Commands

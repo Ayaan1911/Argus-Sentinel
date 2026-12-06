@@ -2,6 +2,11 @@
   "service": "SMTP",
   "port": 25,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "smtp",
+    "smtps",
+    "submission"
+  ],
   "purpose": "Simple Mail Transfer Protocol, used for sending and relaying email between mail servers.",
   "risk_level": "Medium",
   "description": "SMTP servers left as open relays allow any third party to send mail through them, which is quickly abused for spam and phishing campaigns and gets the host's IP blacklisted. Older SMTP configurations may also support unauthenticated or plaintext-only authentication, and can leak internal usernames via VRFY/EXPN commands.",
@@ -37,17 +42,24 @@
     "security_team": "Monitor outbound mail servers for relay abuse and blacklist status, and periodically re-test relay configuration after any mail server change."
   },
   "correlation_rules": {
-    "amplifies": ["no_authentication"],
+    "amplifies": [
+      "no_authentication"
+    ],
     "requires": [],
     "mitigates": []
   },
   "learning_resources": [
     "https://www.rfc-editor.org/rfc/rfc5321"
   ],
-  "related_findings": ["info_disclosure_debug"],
-  "mitre_attack": ["T1114", "T1595"],
+  "related_findings": [
+    "info_disclosure_debug"
+  ],
+  "mitre_attack": [
+    "T1114",
+    "T1595"
+  ],
   "risk_weight": 4,
-  "version": "1.0",
-  "last_updated": "2026-09-11",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

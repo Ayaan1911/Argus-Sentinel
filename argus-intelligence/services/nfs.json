@@ -2,6 +2,9 @@
   "service": "NFS",
   "port": 2049,
   "protocol": "TCP/UDP",
+  "nmap_service_names": [
+    "nfs"
+  ],
   "purpose": "Network File System, used to share directories/files between Unix-like systems over the network.",
   "risk_level": "High",
   "description": "NFS traditionally authenticates by trusting the client-supplied UID/GID rather than a real credential, and exports are frequently misconfigured to allow access from any host. A world-exported share (no_root_squash + wide-open export) lets a remote attacker read or write arbitrary files, including planting SUID binaries for local privilege escalation on the exporting host.",
@@ -37,17 +40,28 @@
     "security_team": "Audit /etc/exports across all NFS servers for wildcard or overly broad host ranges, and confirm root_squash is enabled by default across the fleet."
   },
   "correlation_rules": {
-    "amplifies": ["no_authentication", "internet_facing"],
+    "amplifies": [
+      "no_authentication",
+      "internet_facing"
+    ],
     "requires": [],
-    "mitigates": ["firewall_restricted"]
+    "mitigates": [
+      "firewall_restricted"
+    ]
   },
   "learning_resources": [
     "https://man7.org/linux/man-pages/man5/exports.5.html"
   ],
-  "related_findings": ["no_authentication", "directory_listing"],
-  "mitre_attack": ["T1039", "T1078"],
+  "related_findings": [
+    "no_authentication",
+    "directory_listing"
+  ],
+  "mitre_attack": [
+    "T1039",
+    "T1078"
+  ],
   "risk_weight": 7,
-  "version": "1.0",
-  "last_updated": "2026-09-11",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

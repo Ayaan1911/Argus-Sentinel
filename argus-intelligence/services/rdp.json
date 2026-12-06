@@ -2,6 +2,9 @@
   "service": "RDP",
   "port": 3389,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "ms-wbt-server"
+  ],
   "purpose": "Remote Desktop Protocol for Windows GUI access.",
   "risk_level": "High",
   "description": "Proprietary protocol developed by Microsoft, which provides a user with a graphical interface to connect to another computer.",
@@ -62,7 +65,7 @@
     "T1021.001"
   ],
   "risk_weight": 8,
-  "version": "1.0",
-  "last_updated": "2026-07-05",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

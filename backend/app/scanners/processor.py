@@ -86,8 +86,8 @@ class FindingProcessor:
 
         kb_entry = None
         if f_type in ["port", "service"]:
-            service_name = raw_data.get("service", "")
-            kb_entry = self.loader.get_service(service_name)
+            # nmap's service name, e.g. "domain" -> services/dns.json
+            kb_entry = self.loader.match_nmap_service(raw_data.get("service", ""))
             # Fallback: unidentified/tcpwrapped ports get generic port guidance
             if kb_entry is None:
                 kb_entry = self.loader.get_service("generic_port")

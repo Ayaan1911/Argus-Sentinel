@@ -34,8 +34,8 @@ If you want to iterate on the backend outside Docker (faster reload than rebuild
 ## Running Tests
 
 ```bash
-cd backend && pytest        # 125 tests
-cd frontend && npm test     # vitest, 21 tests
+cd backend && pytest        # 171 tests
+cd frontend && npm test     # vitest, 27 tests
 ```
 
 The backend suite includes pure-Python unit tests (scoring engines, scanner argv/output-parsing, the intelligence-library schema validator) that need nothing beyond `pip install -r requirements.txt`, plus a real Postgres-backed integration suite (`test_routes.py`, `test_scan_tasks.py`) that spins up a throwaway Postgres container via Docker itself — so **Docker needs to be running and reachable** for the full suite to pass, not just for `docker compose up`. Those specific tests skip automatically (rather than failing) if Docker isn't reachable — for example, if you run `pytest` from inside the `api` container itself, which has no Docker-in-Docker access. Run it on your host, with Docker running, to get the full suite rather than a partial one.
@@ -53,6 +53,21 @@ python scripts/validate_intelligence.py
 ```
 
 This is also wired into the backend test suite (`test_intelligence_schema.py`) — a malformed entry fails `pytest` too, not just this standalone check — but running it directly gives you a faster feedback loop while you're actually editing a JSON file, since it doesn't need Docker/Postgres.
+
+## Nuclei Changes: Passive-Scope Check (required)
+
+Argus only observes: Nuclei must never send a request that tries to exploit, bypass a control, make the server read or reach something it shouldn't, inject attack-shaped input or change state. The rule is in [CLAUDE.md](CLAUDE.md#4-conventions); the excluded tags and template IDs, each with its reason, are `EXCLUDE_TAGS` and `EXCLUDE_IDS` in `backend/app/scanners/nuclei.py`.
+
+**After any change to the Nuclei version, the templates version, or the Nuclei flags, tags or exclusions**, rebuild and run:
+
+```bash
+docker compose build worker
+docker compose run --rm worker python /scripts/check_passive_scope.py
+```
+
+It runs Nuclei with the production argv against Juice Shop through a logging proxy and checks every request for SQL, script or command injection, path traversal (`../`, `..;/`, `/%20../` and other forms), cloud-metadata hosts, filter-bypass URLs and spoofed client-IP headers, credentials, state-changing methods and requests to other hosts. It exits non-zero on any hit that isn't on its short, reasoned `ALLOWLIST`; include its output in the PR.
+
+A hit means a template fails the rule: exclude it in `nuclei.py` with a one-line reason. Only allowlist a request that does not, in fact, break the rule. The check covers HTTP only, so read any new network or JavaScript template (TCP, SSH, SMB...) by hand.
 
 ## Code Conventions
 

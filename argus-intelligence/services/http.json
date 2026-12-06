@@ -2,6 +2,11 @@
   "service": "HTTP",
   "port": 80,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "http",
+    "http-alt",
+    "http-proxy"
+  ],
   "purpose": "Unencrypted web traffic delivery.",
   "risk_level": "Medium",
   "description": "Hypertext Transfer Protocol (HTTP) is the foundation of data communication for the World Wide Web. On port 80, it is unencrypted.",
@@ -55,7 +60,7 @@
     "T1557"
   ],
   "risk_weight": 5,
-  "version": "1.0",
-  "last_updated": "2026-06-08",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

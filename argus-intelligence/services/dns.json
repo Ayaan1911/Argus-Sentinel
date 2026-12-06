@@ -2,6 +2,9 @@
   "service": "DNS",
   "port": 53,
   "protocol": "UDP/TCP",
+  "nmap_service_names": [
+    "domain"
+  ],
   "purpose": "Domain Name System resolution.",
   "risk_level": "Medium",
   "description": "The Domain Name System translates human-readable domain names to machine-readable IP addresses.",
@@ -58,7 +61,7 @@
     "T1498"
   ],
   "risk_weight": 5,
-  "version": "1.0",
-  "last_updated": "2026-07-05",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

@@ -2,6 +2,9 @@
   "service": "Elasticsearch",
   "port": 9200,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "elasticsearch"
+  ],
   "purpose": "Distributed search and analytics engine.",
   "risk_level": "Critical",
   "description": "Elasticsearch is a distributed, RESTful search and analytics engine capable of addressing a growing number of use cases.",
@@ -59,7 +62,7 @@
     "T1190"
   ],
   "risk_weight": 9,
-  "version": "1.0",
-  "last_updated": "2026-07-05",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

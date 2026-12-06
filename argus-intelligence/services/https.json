@@ -2,6 +2,10 @@
   "service": "HTTPS",
   "port": 443,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "https",
+    "https-alt"
+  ],
   "purpose": "Encrypted web traffic delivery.",
   "risk_level": "Low",
   "description": "HTTPS is an extension of HTTP used for secure communication over a computer network.",
@@ -60,7 +64,7 @@
     "T1190"
   ],
   "risk_weight": 3,
-  "version": "1.0",
-  "last_updated": "2026-06-08",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

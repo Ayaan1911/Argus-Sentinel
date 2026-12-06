@@ -2,6 +2,9 @@
   "service": "rsync",
   "port": 873,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "rsync"
+  ],
   "purpose": "File synchronization service, used to efficiently mirror or back up directories between hosts.",
   "risk_level": "High",
   "description": "The rsync daemon (rsyncd) can be configured with named 'modules' that map to filesystem paths. Modules left without a password, or configured with read/write access for anonymous connections, allow any network client to list, download, or upload arbitrary files under that path.",
@@ -37,17 +40,28 @@
     "security_team": "Audit every rsyncd.conf for modules missing authentication or unnecessarily set to writable, and confirm the daemon isn't bound to a public interface."
   },
   "correlation_rules": {
-    "amplifies": ["no_authentication", "internet_facing"],
+    "amplifies": [
+      "no_authentication",
+      "internet_facing"
+    ],
     "requires": [],
-    "mitigates": ["firewall_restricted"]
+    "mitigates": [
+      "firewall_restricted"
+    ]
   },
   "learning_resources": [
     "https://download.samba.org/pub/rsync/rsyncd.conf.html"
   ],
-  "related_findings": ["no_authentication", "directory_listing"],
-  "mitre_attack": ["T1078", "T1105"],
+  "related_findings": [
+    "no_authentication",
+    "directory_listing"
+  ],
+  "mitre_attack": [
+    "T1078",
+    "T1105"
+  ],
   "risk_weight": 7,
-  "version": "1.0",
-  "last_updated": "2026-09-11",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

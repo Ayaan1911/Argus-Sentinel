@@ -2,6 +2,9 @@
   "service": "Docker",
   "port": 2375,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "docker"
+  ],
   "purpose": "Docker Engine remote API, used to manage containers, images, networks, and volumes on the host.",
   "risk_level": "Critical",
   "description": "The Docker Engine API allows full control over the container runtime — creating, starting, and inspecting containers. When exposed over TCP without TLS client authentication (the default on port 2375, versus the TLS-only 2376), anyone who can reach the port has unauthenticated root-equivalent control of the host.",
@@ -37,17 +40,28 @@
     "security_team": "Treat any host with 2375 reachable from outside localhost as a critical incident — it is equivalent to an exposed root shell. Audit all Docker hosts for TLS enforcement."
   },
   "correlation_rules": {
-    "amplifies": ["no_authentication", "internet_facing"],
+    "amplifies": [
+      "no_authentication",
+      "internet_facing"
+    ],
     "requires": [],
-    "mitigates": ["firewall_restricted"]
+    "mitigates": [
+      "firewall_restricted"
+    ]
   },
   "learning_resources": [
     "https://docs.docker.com/engine/security/protect-access/"
   ],
-  "related_findings": ["exposed_admin_panel", "no_authentication"],
-  "mitre_attack": ["T1611", "T1190"],
+  "related_findings": [
+    "exposed_admin_panel",
+    "no_authentication"
+  ],
+  "mitre_attack": [
+    "T1611",
+    "T1190"
+  ],
   "risk_weight": 10,
-  "version": "1.0",
-  "last_updated": "2026-09-11",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

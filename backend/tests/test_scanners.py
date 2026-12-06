@@ -331,14 +331,22 @@ def test_nuclei_excludes_active_payload_tags():
 
 
 def test_nuclei_excludes_attack_shaped_template_ids():
+    import app.scanners.nuclei as nuclei_mod
     captured, _ = _run_nuclei()
     excluded = set(_arg(captured["command"], "-eid").split(","))
-    assert excluded == {"CVE-2021-26294", "ecology-info-leak", "web-config",
-                        "prometheus-log", "waf-detect", "honeypot-detect",
-                        "git-config-nginxoffbyslash", "tomcat-scripts", "aem-crx-bypass",
-                        "caucho-resin-info-disclosure", "zhiyuan-oa-unauthorized",
-                        "hikvision-env", "jinhe-oa-c6-upload-lfi", "java-melody-exposed",
-                        "aem-secrets"}
+    assert excluded == set(nuclei_mod.EXCLUDE_IDS)
+    # One per kind of rule failure, including the two AEM dispatcher-bypass
+    # templates excluded on 2026-12-06.
+    assert {"git-config-nginxoffbyslash", "aem-gql-servlet", "aem-default-get-servlet",
+            "apache-server-status-localhost", "CVE-2023-4966", "unauth-psql",
+            "nacos-create-user", "github-personal-access", "waf-detect"} <= excluded
+    assert "default-login" in _arg(captured["command"], "-etags").split(",")
+
+
+def test_every_nuclei_exclusion_states_its_reason():
+    import app.scanners.nuclei as nuclei_mod
+    for name, reason in {**nuclei_mod.EXCLUDE_TAGS, **nuclei_mod.EXCLUDE_IDS}.items():
+        assert isinstance(reason, str) and len(reason) > 5, name
 
 
 def test_nuclei_disables_host_skipping_with_timeout_backstop():

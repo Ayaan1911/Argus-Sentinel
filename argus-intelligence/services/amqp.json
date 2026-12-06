@@ -2,6 +2,10 @@
   "service": "AMQP",
   "port": 5672,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "amqp",
+    "amqps"
+  ],
   "purpose": "Advanced Message Queuing Protocol, used by message brokers such as RabbitMQ for asynchronous messaging between services.",
   "risk_level": "High",
   "description": "AMQP message brokers (most commonly RabbitMQ) often ship with well-known default credentials (guest/guest) and, by default, RabbitMQ's guest account is only permitted to connect from localhost — but this protection is frequently disabled or the broker is placed directly behind a load balancer, exposing it. An exposed broker with default or no authentication allows reading, injecting, and deleting messages across every queue.",
@@ -37,18 +41,29 @@
     "security_team": "Inventory every message broker and confirm none use default credentials or expose the management UI publicly. Monitor for anomalous queue consumption patterns."
   },
   "correlation_rules": {
-    "amplifies": ["no_authentication", "internet_facing"],
+    "amplifies": [
+      "no_authentication",
+      "internet_facing"
+    ],
     "requires": [],
-    "mitigates": ["firewall_restricted"]
+    "mitigates": [
+      "firewall_restricted"
+    ]
   },
   "learning_resources": [
     "https://www.rabbitmq.com/docs/access-control",
     "https://www.rabbitmq.com/docs/production-checklist"
   ],
-  "related_findings": ["default_credentials", "open_database_no_auth"],
-  "mitre_attack": ["T1078", "T1557"],
+  "related_findings": [
+    "default_credentials",
+    "open_database_no_auth"
+  ],
+  "mitre_attack": [
+    "T1078",
+    "T1557"
+  ],
   "risk_weight": 8,
-  "version": "1.0",
-  "last_updated": "2026-09-11",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

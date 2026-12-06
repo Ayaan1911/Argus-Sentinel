@@ -2,6 +2,9 @@
   "service": "VNC",
   "port": 5900,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "vnc"
+  ],
   "purpose": "Virtual Network Computing for graphical desktop sharing.",
   "risk_level": "High",
   "description": "VNC is a graphical desktop-sharing system that uses the Remote Frame Buffer protocol to remotely control another computer.",
@@ -57,7 +60,7 @@
     "T1021.005"
   ],
   "risk_weight": 8,
-  "version": "1.0",
-  "last_updated": "2026-07-05",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

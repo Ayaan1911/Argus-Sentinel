@@ -2,6 +2,9 @@
   "service": "MySQL",
   "port": 3306,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "mysql"
+  ],
   "purpose": "Relational database management system.",
   "risk_level": "High",
   "description": "MySQL is an open-source relational database management system. Exposing it directly to the internet is highly discouraged.",
@@ -62,7 +65,7 @@
   ],
   "risk_weight": 8,
   "min_secure_version": "8.0",
-  "version": "1.0",
-  "last_updated": "2026-06-08",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

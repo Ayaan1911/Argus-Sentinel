@@ -21,6 +21,13 @@
 
     "port": { "type": "integer", "minimum": 0, "maximum": 65535 },
     "protocol": { "type": "string" },
+    "nmap_service_names": {
+      "description": "services/ only: the service names nmap reports for this service (its <service name=...>). A port finding matches the entry listing nmap's name. validate_intelligence.py checks each against nmap's own data in the worker image.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" }
+    },
     "purpose": { "type": "string" },
 
     "risk_level": { "$ref": "#/$defs/riskLevel" },

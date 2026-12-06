@@ -9,36 +9,151 @@ logger = logging.getLogger(__name__)
 # least one of them (processor.py therefore ignores them when matching).
 SELECT_TAGS = "exposure,misconfig,tech"
 
-# Argus stays non-intrusive: "-tags" loads any template carrying ANY listed
-# tag, which on 2026-12-06 pulled in 93 attack-payload templates (e.g.
-# sitemap-sql-injection sends SLEEP() payloads). These tags mark templates
-# that inject payloads, plant callbacks or write to the target; "-etags" wins
-# over "-tags". Checked with `nuclei -tl` (v3.3.9): 3302 -> 3195 templates,
-# none of them carrying a tag from this list. Re-checked on v3.11.1 with
-# templates v10.5.4: every tag still exists; the full argv loads 3183.
-EXCLUDE_TAGS = ",".join([
-    "intrusive", "sqli", "xss", "ssrf", "rce", "lfi", "oast", "redirect",
-    "traversal", "injection", "poisoning", "fileupload", "file-upload", "upload",
-    # Found by dumping real requests (-debug-req): local-file-read probes and
-    # cloud-metadata open-proxy checks that the tags above don't cover.
-    "lfr", "metadata",
-])
+# Passive scope (rule in CLAUDE.md, "Nuclei passive scope"): Argus only
+# observes. A template is excluded if its requests try to exploit, bypass a
+# control, trick the server into reading or reaching something it shouldn't,
+# or inject attack-shaped input, judged by what it sends, not by its tags.
+# This is the one list of exclusions; each entry says why. "-etags" wins over
+# "-tags". scripts/check_passive_scope.py checks the result against Juice Shop.
+EXCLUDE_TAGS = {
+    "intrusive": "author-marked intrusive: writes to or stresses the target",
+    "sqli": "SQL injection payloads",
+    "xss": "script injection payloads",
+    "ssrf": "makes the server fetch a URL of the template's choosing",
+    "rce": "command or code execution payloads",
+    "lfi": "local file inclusion payloads",
+    "oast": "plants out-of-band callback URLs",
+    "redirect": "open-redirect probes with attacker URLs",
+    "traversal": "path traversal payloads",
+    "injection": "template, header and CRLF injection payloads",
+    "poisoning": "cache or Host-header poisoning",
+    "fileupload": "uploads files to the target",
+    "file-upload": "uploads files to the target",
+    "upload": "uploads files to the target",
+    "lfr": "local file read probes that the tags above miss",
+    "metadata": "asks open proxies for cloud-metadata endpoints",
+    "default-login": "logs in with default credentials (also drops the passive "
+                     "brickcom-camera-unauth-snapshot, which shares the tag)",
+}
 
-# Attack-shaped by behavior although their tags miss it (seen in the same
-# request dump): file reads via ../ paths and two one-request canaries
-# (waf-detect sends <script>alert(1)</script>, honeypot-detect sends
-# ../etc/passwd + updatexml()).
-EXCLUDE_IDS = ",".join([
-    "CVE-2021-26294", "ecology-info-leak", "web-config", "prometheus-log",
-    "waf-detect", "honeypot-detect",
-    # Path-traversal exploits found in the SC-1 upgrade's request dump (v3.11.1,
-    # templates v10.5.4; the old engine sent them too): nginx alias off-by-slash
-    # (/images../.git/config), "..;/" and "/%20../" auth-bypass or file-read
-    # paths, and a FilePath=../ LFI. Tagged only exposure/misconfig/vuln.
-    "git-config-nginxoffbyslash", "tomcat-scripts", "aem-crx-bypass",
-    "caucho-resin-info-disclosure", "zhiyuan-oa-unauthorized", "hikvision-env",
-    "jinhe-oa-c6-upload-lfi", "java-melody-exposed", "aem-secrets",
-])
+EXCLUDE_IDS = {
+    # Path traversal and local file reads
+    "CVE-2021-26294": "../ file read",
+    "ecology-info-leak": "../ file read",
+    "web-config": "../ read of web.config",
+    "prometheus-log": "../ file read",
+    "git-config-nginxoffbyslash": "nginx alias off-by-slash traversal (/images../.git/config)",
+    "tomcat-scripts": "..;/ path to reach protected Tomcat scripts",
+    "caucho-resin-info-disclosure": "..;/ or /%20../ file read",
+    "zhiyuan-oa-unauthorized": "..;/ auth bypass",
+    "hikvision-env": "..;/ path to protected env file",
+    "jinhe-oa-c6-upload-lfi": "FilePath=../ file read",
+    "java-melody-exposed": "..;/ path to protected monitoring page",
+    "marimo-unauth": "also requests //etc/motioneye/motion.conf, a file outside the web root",
+    "clamav-unauth": "SCAN command makes the server read a filesystem path",
+    # Filter and path-normalization bypasses
+    "aem-crx-bypass": "..;/ dispatcher bypass",
+    "aem-secrets": "..;/ dispatcher bypass",
+    "aem-gql-servlet": "selector and ;%0a suffixes to slip past the AEM dispatcher",
+    "aem-default-get-servlet": "///, selector and ;%0a paths to slip past the AEM dispatcher",
+    "aem-login-status": "/// path to slip past the AEM dispatcher",
+    "aem-hash-querybuilder": ".;%0aa.css suffix to slip past the AEM dispatcher",
+    "aem-jcr-querybuilder": ".;%0aa.css suffix to slip past the AEM dispatcher",
+    "aem-querybuilder-internal-path-read": ".;%0aa.css suffix to slip past the AEM dispatcher",
+    "aem-querybuilder-bypass": ";x= suffix to slip past the dispatcher and read password hashes",
+    "aem-querybuilder-json-servlet": "/// path to slip past the AEM dispatcher",
+    "CVE-2021-28164": "%2e path segment to read WEB-INF/web.xml",
+    "ibm-websphere-xml": "%2e path segment to read WEB-INF/web.xml",
+    "CVE-2022-0540": "trailing ; to bypass Jira authentication",
+    "CVE-2023-34092": "// prefix to bypass Vite's fs.deny",
+    "CVE-2024-30269": ";.js suffix to bypass DataEase authentication",
+    "springboot-env": "also requests /actuator;/env; to bypass access rules",
+    "nginx-status-403-bypass": "../, ..;/ and encoded paths to get past a 403",
+    "netgear-wnr614-auth-bypass": "%00 in the path to bypass authentication",
+    "netis-info-leak": "// path prefix from the exploit-db PoC, a classic way past path filters",
+    "CVE-2017-1000226": "POST with _method=GET to get past a user-enumeration block",
+    "CVE-2021-39341": "X-HTTP-Method-Override to reach a REST route without auth",
+    # Spoofed client identity
+    "apache-server-status-localhost": "X-Forwarded-For/Forwarded 127.0.0.1 to pose as localhost",
+    "jkstatus-manager": "X-Forwarded-For 127.0.0.1 to pose as localhost",
+    "kong-status-endpoint": "spoofed client-IP headers set to 127.0.0.1",
+    "symfony-conflicting-misconfig": "Forwarded/X-Forwarded-Host pointing at another host",
+    "CVE-2025-12480": "Host: localhost to bypass Triofox access control",
+    "CVE-2026-5032": "magic User-Agent that switches off W3 Total Cache's output filtering",
+    "seeyon-unauth": "crafted enc token to get a session without logging in",
+    "tongdaoa-auth-bypass": "overwrites _SESSION variables to get a session",
+    # Attack-shaped input and memory-disclosure triggers
+    "waf-detect": "sends <script>alert(1)</script> as a canary",
+    "honeypot-detect": "sends ../etc/passwd and updatexml()",
+    "unauthorized-h3csecparh-login": "code-injection payload in the uid parameter",
+    "CVE-2023-48241": "%0A-separated parameters injected into a Solr query",
+    "CVE-2026-8385": "attacker-chosen phpClass parameter",
+    "CVE-2025-13920": "attacker-chosen table and column names",
+    "fastjson-version": "{\"@type\": ...} deserialization probe",
+    "laravel-debug-error": "null byte and metacharacter path to force an error",
+    "graphql-directive-overloading": "repeated directives, a GraphQL DoS pattern",
+    "CVE-2026-129244": "4,092-character stored-query ID to force an error",
+    "CVE-2023-4966": "Citrix Bleed: oversized Host header to over-read memory",
+    "CVE-2025-5777": "Citrix Bleed 2: malformed login body to over-read memory",
+    "CVE-2026-3055": "crafted SAMLRequest to over-read NetScaler memory",
+    "CVE-2023-22897": "request that leaks uninitialized memory",
+    "CVE-2025-47813": "oversized UID cookie with an anonymous login",
+    # Logs in (with any credentials, including blank, guest or anonymous)
+    "CVE-2021-28150": "Basic guest:guest",
+    "CVE-2024-28987": "SolarWinds Web Help Desk's hard-coded integration-user credentials",
+    "CVE-2023-32077": "Netmaker's default master key as the Authorization header",
+    "CVE-2022-22733": "logs in as guest/guest",
+    "CVE-2023-3345": "logs in to WordPress, then reads data as that user",
+    "CVE-2023-47117": "logs in, then PATCHes a view",
+    "CVE-2025-55190": "logs in to Argo CD",
+    "CVE-2023-6421": "submits a guessed download password",
+    "cluster-trino-admin-login": "logs in to Trino with no password",
+    "trino-unauth-cluster": "logs in to Trino with a random user and no password",
+    "exist-db-dashboard-access": "logs in to eXist-db with an empty password",
+    "dbgate-anonymous-access": "requests an anonymous DbGate login",
+    "dahua-icc-backdoor-user": "logs in with a known backdoor account",
+    "ruijie-nbr1300g-exposure": "Basic guest:guest, then runs a CLI command",
+    "webdav-enabled": "Basic anonymous:anonymous",
+    "smb-anonymous-access": "SMB null-session login",
+    "unauth-vnc-server-detect": "VNC login with a blank password",
+    "unauth-psql": "logs in to Postgres as postgres and runs a query",
+    "tidb-unauth": "logs in to TiDB as root",
+    "clickhouse-unauth": "logs in to ClickHouse as the default user",
+    # Changes state on the target
+    "nacos-create-user": "creates and deletes a Nacos user (tagged 'instrusive', a typo)",
+    "tamronos-user-creation": "creates a user",
+    "dragonfly-public-signup": "registers an account",
+    "CVE-2026-45332": "creates the first admin user",
+    "wyse-devicegroup-register": "registers a device",
+    "CVE-2024-44762": "submits a password change",
+    "CVE-2025-62512": "submits a password-reset request",
+    "CVE-2025-69200": "triggers a backup",
+    "CVE-2026-41473": "writes to the CyberPanel database",
+    "CVE-2026-77318": "PUT that makes the server connect to 127.0.0.1",
+    "wp-h5vp-fpd": "creates a video record",
+    "unauthenticated-varnish-cache-purge": "PURGEs the cache",
+    "aspx-debug-mode": "sends a DEBUG stop-debug command",
+    # Reaches other hosts or uses secrets found on the target
+    "open-proxy-external": "uses the target as a proxy to other hosts",
+    "imgproxy-unauth": "makes the server fetch an image from upload.wikimedia.org",
+    "open-socks-proxy": "SOCKS CONNECT through the target",
+    "github-personal-access": "tries a found token against GitHub",
+    "gitlab-personal-token": "tries a found token against GitLab",
+    "google-gemini-key-exposure": "tries a found key against Google",
+    "mapbox-token-disclosure": "tries a found token against Mapbox",
+    "npm-access-token": "tries a found token against npm",
+    "rubygems-api-key": "tries a found key against RubyGems",
+    "slack-bot-token": "tries a found token against Slack",
+    "slack-user-token": "tries a found token against Slack",
+    "sonarqube-cloud-token": "tries a found token against SonarCloud",
+    "square-access": "tries a found token against Square",
+    "stackhawk-api": "tries a found key against StackHawk",
+    "stripe-secret-key": "tries a found key against Stripe",
+    "telegram-bot-token": "tries a found token against Telegram",
+    "zenscrape-api-key": "tries a found key against Zenscrape",
+    "zenserp-api-key": "tries a found key against Zenserp",
+    "intercom-identity-misconfiguration": "sends a found app ID and an email to Intercom",
+}
 
 # Complete runs took up to ~450 s (scanme.nmap.org, 2026-12-06), so 900 s
 # gives 2x headroom while keeping the stage bounded.
@@ -84,13 +199,8 @@ def _early_exit_status(stats: dict | None, found: int) -> dict | None:
     }
 
 
-async def run(targets: list[str]) -> tuple[list[dict], dict]:
-    # A target already carrying a scheme is a confirmed-live URL (with the
-    # real port) handed down from httpx — keep it as-is rather than
-    # normalizing it back down to a bare hostname and losing that port.
-    targets = [t if "://" in t else normalize_target(t) for t in targets]
-    logger.info(f"Starting nuclei scan for {len(targets)} target(s)")
-
+def build_command(targets: list[str]) -> list[str]:
+    """The production nuclei argv (also run by scripts/check_passive_scope.py)."""
     command = ["/usr/local/bin/nuclei"]
     for t in targets:
         command += ["-u", t]
@@ -98,8 +208,8 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
         "-jsonl", "-silent",
         "-severity", "info,low,medium,high,critical",
         "-tags", SELECT_TAGS,
-        "-etags", EXCLUDE_TAGS,
-        "-eid", EXCLUDE_IDS,
+        "-etags", ",".join(EXCLUDE_TAGS),
+        "-eid", ",".join(EXCLUDE_IDS),
         "-t", "/opt/nuclei-templates",  # version pinned in backend/Dockerfile
         # Anti-bot: spoof a real browser so WAF/CDN fingerprinting doesn't block us
         "-H", "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
@@ -124,6 +234,16 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
         # the long interval means effectively only the final line is printed.
         "-stats", "-sj", "-si", "3600",
     ]
+    return command
+
+
+async def run(targets: list[str]) -> tuple[list[dict], dict]:
+    # A target already carrying a scheme is a confirmed-live URL (with the
+    # real port) handed down from httpx — keep it as-is rather than
+    # normalizing it back down to a bare hostname and losing that port.
+    targets = [t if "://" in t else normalize_target(t) for t in targets]
+    logger.info(f"Starting nuclei scan for {len(targets)} target(s)")
+    command = build_command(targets)
     logger.info(f"nuclei command: {' '.join(command)}")
     findings = []
 

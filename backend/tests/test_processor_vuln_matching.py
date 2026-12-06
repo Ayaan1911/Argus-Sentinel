@@ -232,3 +232,27 @@ def test_httpx_tech_names_reach_technology_entries():
     assert _key(processor.loader.get_technology("Apache HTTP Server")) == "technologies/apache"
     assert _key(processor.loader.get_technology("Apache Tomcat")) == "technologies/tomcat"
     assert _key(processor.loader.get_technology("apache")) == "technologies/apache"
+
+
+
+# nmap reports its own service names, which differ from the entry names for
+# several services (e.g. DNS is "domain"); nmap_service_names maps them.
+NMAP_NAME_TO_ENTRY = {"domain": "DNS", "ms-wbt-server": "RDP", "microsoft-ds": "SMB",
+                      "netbios-ssn": "SMB", "mongod": "MongoDB", "memcache": "Memcached",
+                      "ssh": "SSH", "submission": "SMTP"}
+
+
+def test_nmap_service_names_reach_their_entries():
+    for nmap_name, entry in NMAP_NAME_TO_ENTRY.items():
+        assert processor.loader.match_nmap_service(nmap_name)["service"] == entry, nmap_name
+    assert processor.loader.match_nmap_service("tcpwrapped") is None
+    assert processor.loader.match_nmap_service("") is None
+
+
+def test_port_finding_uses_nmap_name_and_falls_back_to_generic_port():
+    dns = processor.loader.get_service("dns")
+    generic = processor.loader.get_service("generic_port")
+    for name, want in (("domain", dns), ("tcpwrapped", generic)):
+        out = processor.process({"type": "port", "title": f"Port 53/tcp: {name}", "source": "nmap",
+                                 "raw_data": {"service": name}}, "scan", "developer")
+        assert out["technical_impact"] == want["description"], name

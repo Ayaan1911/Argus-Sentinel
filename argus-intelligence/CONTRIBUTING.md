@@ -6,7 +6,7 @@ Thanks for expanding the library. This is the practical, short version — for t
 
 | Folder | For | Your filename must be |
 |---|---|---|
-| `services/` | Things nmap identifies by port/service name (databases, mail, file-sharing, message brokers, raw network protocols) | The exact lowercase string nmap reports as the service name (e.g. nmap reports `redis` → file is `redis.json`) |
+| `services/` | Things nmap identifies by port/service name (databases, mail, file-sharing, message brokers, raw network protocols) | Any descriptive lowercase name. The match comes from the entry's `nmap_service_names`: the exact names nmap reports, e.g. `["domain"]` for `dns.json`. The validator rejects names not in nmap's own data |
 | `technologies/` | Web apps/frameworks/libraries httpx fingerprints (CMSs, JS frameworks, dev tools with a web UI) | The exact lowercase name httpx's tech-detect reports (preferred), or the exact lowercase page `<title>` as a fallback |
 | `vulnerabilities/` | A vulnerability *class* nuclei's templates commonly flag (not tied to one product) | Anything descriptive — matching here is by `nuclei_tags`/`title_keywords` fields inside the file, not the filename |
 
@@ -17,6 +17,7 @@ If you're not sure what string nmap/httpx will actually report, that's fine — 
 **Required by `schema.json`** (every entry, all 3 folders): `description`, `audience_guidance` (all 5 keys: `student`, `developer`, `bug_bounty_hunter`, `pentester`, `security_team`), `learning_resources`, `version`, `last_updated`, `reviewed_by`, and a real `risk_level` (`services`/`technologies`) or `severity` (`vulnerabilities`) — one of the two is mandatory, not optional. **`vulnerabilities/` entries additionally require at least one non-empty `nuclei_tags` or `title_keywords` array** — the validator rejects a vulnerability entry with neither, because without one it can never be matched to a real finding. This is enforced by `schema.json`, not just a style guideline: `python scripts/validate_intelligence.py` fails loudly on any entry missing these, so a "name + description, no real content" placeholder can no longer merge — see the 2026-09 audit in the project's `notes.md` for why this rule exists.
 
 **Strongly recommended, or your entry is technically valid but contributes little beyond guidance text** — see SCHEMA.md for exactly why each of these matters:
+- `services/`: `nmap_service_names` (required; checked against nmap's data by `scripts/validate_intelligence.py`).
 - `services/` and `technologies/`: `risk_weight` (0–10), `recommended_actions`, `attack_patterns`, `related_findings`, `correlation_rules` (`amplifies`/`requires`/`mitigates`), `port`, `protocol`.
 - `vulnerabilities/`: `recommended_actions`, `attack_patterns`, `affected_technologies` if it's a technology-specific issue.
 

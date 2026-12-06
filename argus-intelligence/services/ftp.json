@@ -2,6 +2,10 @@
   "service": "FTP",
   "port": 21,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "ftp",
+    "ftps"
+  ],
   "purpose": "File Transfer Protocol for moving files between systems.",
   "risk_level": "Medium",
   "description": "FTP is an unencrypted file transfer protocol. Credentials and data are sent in plaintext unless FTPS is used.",
@@ -60,7 +64,7 @@
     "T1110"
   ],
   "risk_weight": 5,
-  "version": "1.0",
-  "last_updated": "2026-07-05",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }

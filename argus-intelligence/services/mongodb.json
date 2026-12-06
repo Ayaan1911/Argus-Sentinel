@@ -2,6 +2,10 @@
   "service": "MongoDB",
   "port": 27017,
   "protocol": "TCP",
+  "nmap_service_names": [
+    "mongod",
+    "mongodb"
+  ],
   "purpose": "NoSQL document database.",
   "risk_level": "Critical",
   "description": "MongoDB is a source-available cross-platform document-oriented database program.",
@@ -59,7 +63,7 @@
   ],
   "risk_weight": 9,
   "min_secure_version": "4.4",
-  "version": "1.0",
-  "last_updated": "2026-07-05",
+  "version": "1.1",
+  "last_updated": "2026-12-06",
   "reviewed_by": "argus-team"
 }
