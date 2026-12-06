@@ -296,7 +296,7 @@ Confidence measures **certainty that a finding exists** — not how dangerous it
 
 Confidence formula:
 ```
-Scanner Reliability + Evidence Count + Knowledge Base Match = Confidence Score
+Scanner Reliability + Knowledge Base Match = Confidence Score
 ```
 
 Confidence and severity are completely separate concepts. A finding can be high-confidence and low-severity, or low-confidence and critical.

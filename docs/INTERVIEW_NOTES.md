@@ -18,7 +18,7 @@ This order avoids sending every unverified passive discovery to the active scann
 ## How the scores work
 
 - `FindingProcessor` matches scanner data to the 45 JSON intelligence entries where possible. The reasoning engine starts with a base score for the finding type and adds named, evidence-based modifiers. The stored `reasoning_breakdown` explains the arithmetic; risk scores are capped at 10.
-- The confidence engine separately estimates how strong the evidence is from scanner source, corroborating fields, and an intelligence match. High confidence does not mean high severity.
+- The confidence engine separately estimates how certain a finding is from just two inputs: the scanner's reliability (nmap 0.95, nuclei 0.90, httpx 0.85, subfinder 0.80) and a 0.10 bonus when the finding matched an intelligence-library entry. High confidence does not mean high severity.
 - The correlation engine inspects the scan's findings together. Six named rules can amplify a finding when relevant signals occur together; `multiple_high_severity` affects the combined scan risk instead of an individual finding. A rule need not fire on every scan. The same finding data and library rules produce the same scores.
 - Audience guidance changes the explanation and suggested actions, not the scanner evidence. There is no model call, generated exploit, or automatic vulnerability verification.
 

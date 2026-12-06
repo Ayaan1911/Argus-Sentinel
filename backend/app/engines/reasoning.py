@@ -51,16 +51,10 @@ class ReasoningEngine:
             # captured output); there is no top-level "severity" key.
             severity = str((finding_data.get("info") or {}).get("severity") or "info").lower()
             sev_map = {"critical": 9.0, "high": 7.0, "medium": 5.0, "low": 3.0, "info": 1.0, "informational": 1.0}
+            # The score is the template's own severity. Exploitability, auth
+            # and mitigation modifiers were removed (audit CL-2): no scanner
+            # produced the fields they read.
             base_score = sev_map.get(severity, 1.0)
-            
-            if finding_data.get("publicly_exploitable"):
-                modifiers.append(ReasoningStep("Publicly Exploitable", 1.5, "Vulnerability can be exploited over the public internet."))
-            if finding_data.get("authentication_required") is False:
-                modifiers.append(ReasoningStep("No Authentication Required", 1.0, "Exploitation does not require prior authentication."))
-            if finding_data.get("affects_multiple_targets"):
-                modifiers.append(ReasoningStep("Broad Impact", 1.0, "Vulnerability affects multiple targets or systems."))
-            if finding_data.get("mitigating_control_present"):
-                modifiers.append(ReasoningStep("Mitigated", -1.0, "A mitigating control reduces the likelihood of exploitation."))
 
         elif finding_type == "technology":
             base_score = 3.0

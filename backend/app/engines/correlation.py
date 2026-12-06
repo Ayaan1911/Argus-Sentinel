@@ -21,13 +21,30 @@ def _finding_ref(finding: Dict[str, Any]) -> str:
     return str(finding.get("id") or finding.get("title", ""))
 
 
+HIGH_SEVERITY_FROM = 6.1      # a finding at or above this risk_score counts as high severity
+BROAD_EXPOSURE_COUNT = 3      # this many of them add BROAD_EXPOSURE_BONUS to the scan's combined risk
+BROAD_EXPOSURE_BONUS = 1.5
+
+
+def risk_level(score: float) -> str:
+    if score <= 2.0: return "informational"
+    if score <= 4.0: return "low"
+    if score <= 6.0: return "medium"
+    if score <= 8.0: return "high"
+    return "critical"
+
+
+def combined_risk_score(max_final: float, high_sev_count: int) -> float:
+    """A scan's combined risk: its highest final score plus the broad-exposure
+    bonus. The only definition: the correlation engine and the findings summary
+    route both call it (audit CL-6; tests/test_hardening.py checks both do)."""
+    bonus = BROAD_EXPOSURE_BONUS if high_sev_count >= BROAD_EXPOSURE_COUNT else 0.0
+    return max(0.0, min(10.0, max_final + bonus))
+
+
 class CorrelationEngine:
     def _get_risk_level(self, score: float) -> str:
-        if score <= 2.0: return "informational"
-        if score <= 4.0: return "low"
-        if score <= 6.0: return "medium"
-        if score <= 8.0: return "high"
-        return "critical"
+        return risk_level(score)
 
     def correlate(self, findings: List[Dict[str, Any]]) -> CorrelationResult:
         result = CorrelationResult()
@@ -44,7 +61,7 @@ class CorrelationEngine:
             title = f.get("title", "")
             risk_score = f.get("risk_score", 0.0)
 
-            if risk_score >= 6.1:
+            if risk_score >= HIGH_SEVERITY_FROM:
                 high_sev_count += 1
             
             # The database finding itself must be unauthenticated — not just
@@ -90,13 +107,11 @@ class CorrelationEngine:
                 ))
 
         # Rule 3
-        combined_risk_modifier = 0.0
-        if high_sev_count >= 3:
-            combined_risk_modifier += 1.5
+        if high_sev_count >= BROAD_EXPOSURE_COUNT:
             result.correlations_found.append(CorrelationMatch(
                 rule_name="multiple_high_severity",
                 matched_findings=[],
-                modifier=1.5,
+                modifier=BROAD_EXPOSURE_BONUS,
                 explanation="Multiple high-severity findings indicate a broadly exposed attack surface."
             ))
 
@@ -146,10 +161,7 @@ class CorrelationEngine:
         simulated_findings = self.apply_modifiers(findings, result, mutate=False)
         max_final = max([f.get("final_risk_score", 0.0) for f in simulated_findings], default=0.0)
         
-        combined_score = max_final + combined_risk_modifier
-        combined_score = max(0.0, min(10.0, combined_score))
-        
-        result.combined_risk_level = self._get_risk_level(combined_score)
+        result.combined_risk_level = risk_level(combined_risk_score(max_final, high_sev_count))
         
         if result.correlations_found:
             result.summary = f"Detected {len(result.correlations_found)} correlation(s) affecting overall risk. Combined risk is evaluated at {result.combined_risk_level.upper()}."

@@ -10,15 +10,9 @@ from app.config import settings
 from app.models.scan import Scan
 from app.models.finding import Finding
 from app.schemas.finding import FindingRead
+from app.engines.correlation import HIGH_SEVERITY_FROM, combined_risk_score, risk_level
 
 router = APIRouter()
-
-def _get_risk_level(score: float) -> str:
-    if score <= 2.0: return "informational"
-    if score <= 4.0: return "low"
-    if score <= 6.0: return "medium"
-    if score <= 8.0: return "high"
-    return "critical"
 
 @router.get("/scan/{scan_id}", response_model=List[FindingRead])
 async def get_scan_findings(
@@ -90,7 +84,7 @@ async def get_scan_summary(scan_id: uuid.UUID, db: AsyncSession = Depends(get_db
 
     aggregate_stmt = select(
         func.count(Finding.id), func.max(Finding.final_risk_score),
-        func.sum(case((Finding.risk_score >= 6.1, 1), else_=0)),
+        func.sum(case((Finding.risk_score >= HIGH_SEVERITY_FROM, 1), else_=0)),
     ).where(Finding.scan_id == scan_id)
     total, max_risk, high_sev_count = (await db.execute(aggregate_stmt)).one()
     top_stmt = (select(Finding).where(Finding.scan_id == scan_id)
@@ -100,7 +94,7 @@ async def get_scan_summary(scan_id: uuid.UUID, db: AsyncSession = Depends(get_db
          "severity": f.severity, "final_risk_score": f.final_risk_score}
         for f in (await db.execute(top_stmt)).scalars().all()
     ]
-    combined_risk = min(10.0, (max_risk or 0.0) + (1.5 if (high_sev_count or 0) >= 3 else 0.0))
+    combined_risk = combined_risk_score(max_risk or 0.0, high_sev_count or 0)
 
     return {
         "scan_id": str(scan.id),
@@ -109,6 +103,6 @@ async def get_scan_summary(scan_id: uuid.UUID, db: AsyncSession = Depends(get_db
         "by_severity": by_severity,
         "by_type": by_type,
         "top_findings": top_findings,
-        "combined_risk_level": _get_risk_level(combined_risk),
+        "combined_risk_level": risk_level(combined_risk),
         "audience": scan.audience
     }

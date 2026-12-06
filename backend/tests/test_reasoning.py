@@ -25,17 +25,22 @@ def test_ssh_low_risk():
     assert result.total_score == 2.5  # 5.0 - 1.0 - 1.5 = 2.5
     assert result.risk_level == "low"
 
-def test_vulnerability_critical():
+def test_vulnerability_score_is_the_template_severity():
     engine = ReasoningEngine()
-    finding_data = {
-        "info": {"severity": "high"},
-        "publicly_exploitable": True,
-        "authentication_required": False
-    }
-    result = engine.calculate_risk("vulnerability", finding_data, None)
-    
-    assert result.total_score == 9.5  # Base 7.0 + 1.5 + 1.0 = 9.5
-    assert result.risk_level == "critical"
+    result = engine.calculate_risk("vulnerability", {"info": {"severity": "high"}}, None)
+
+    assert result.total_score == 7.0
+    assert result.risk_level == "high"
+    assert result.modifiers == []
+
+
+def test_vulnerability_ignores_fields_no_scanner_produces():
+    # Audit CL-2: these once added or removed points; nothing set them, so they
+    # were deleted. A stray key in raw_data must not change a score.
+    engine = ReasoningEngine()
+    data = {"info": {"severity": "high"}, "publicly_exploitable": True, "authentication_required": False,
+            "affects_multiple_targets": True, "mitigating_control_present": True}
+    assert engine.calculate_risk("vulnerability", data, None).total_score == 7.0
 
 def test_reasoning_breakdown_not_empty():
     engine = ReasoningEngine()

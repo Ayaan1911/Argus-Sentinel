@@ -73,3 +73,42 @@ def test_default_limits_by_mode(monkeypatch):
     assert _default_limit() == "1200/minute"
     monkeypatch.setattr(settings, "DEMO_MODE", True)
     assert _default_limit() == "300/minute"
+
+
+# --- CL-6: one definition of a scan's combined risk -------------------------
+
+@pytest.mark.parametrize("max_final, high_count, expected", [
+    (8.0, 3, 9.5), (8.0, 2, 8.0), (9.5, 5, 10.0), (0.0, 0, 0.0),
+])
+def test_combined_risk_score(max_final, high_count, expected):
+    from app.engines.correlation import combined_risk_score
+    assert combined_risk_score(max_final, high_count) == expected
+
+
+def test_both_call_sites_use_combined_risk_score(client, auth_headers, clean_db):
+    """The correlation engine and the summary route must both go through
+    combined_risk_score: replace it and both answers must follow."""
+    from sqlalchemy import text
+    from app.engines.correlation import CorrelationEngine
+
+    scan_id = str(uuid.uuid4())
+    engine = clean_db["sync_engine"]
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO scans (id, target, status, audience) VALUES (:i, 'example.com', 'completed', 'student')"),
+                     {"i": scan_id})
+        conn.execute(text(
+            "INSERT INTO findings (id, scan_id, type, title, severity, confidence, risk_score, final_risk_score, correlation_modifier) "
+            "VALUES (:id, :s, 'port', 'f', 'low', 0.9, 3.0, 3.0, 0.0)"), {"id": str(uuid.uuid4()), "s": scan_id})
+
+    def level(patched: bool):
+        url = f"/api/v1/findings/scan/{scan_id}/summary"
+        if not patched:
+            return client.get(url, headers=auth_headers).json()["combined_risk_level"], \
+                CorrelationEngine().correlate([{"id": "a", "type": "port", "title": "t", "risk_score": 3.0}]).combined_risk_level
+        with patch("app.routers.findings.combined_risk_score", return_value=10.0), \
+             patch("app.engines.correlation.combined_risk_score", return_value=10.0):
+            return client.get(url, headers=auth_headers).json()["combined_risk_level"], \
+                CorrelationEngine().correlate([{"id": "a", "type": "port", "title": "t", "risk_score": 3.0}]).combined_risk_level
+
+    assert level(False) == ("low", "low")
+    assert level(True) == ("critical", "critical")
