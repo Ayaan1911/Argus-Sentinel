@@ -11,6 +11,8 @@ psycopg[binary]
 slowapi
 dnspython
 jsonschema
+# scripts/check_passive_scope.py --static reads template YAML (also an extra of uvicorn[standard])
+pyyaml
 
 pytest==8.2.1
 httpx2

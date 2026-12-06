@@ -52,7 +52,16 @@ Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user 
   - inject attack-shaped input;
   - change state on the target.
 
-  Judge by what the template sends, not by its tags or by a list of payload types. Reading a page, file or endpoint in its normal form passes even when the response is sensitive (that is the finding). Read-only status commands on an interface that answers without a login also pass (Redis `INFO`, SAP `GetVersionInfo`, GraphQL introspection).
+  Judge by what the template sends, not by its tags or by a list of payload types. Reading a page, file or endpoint in its normal form passes even when the response is sensitive (that is the finding).
+
+  Databases and services that answer without a login (data stores, caches, brokers, container and cluster APIs):
+  - **Passes:** proving the open access with status or version information only (Redis `INFO`, memcached `stats`, `SHOW STATUS`, Docker `/_ping` and `/version`, SAP `GetVersionInfo`).
+  - **Fails:** reading what it stores: database or table names, logs, keys, records, files, camera images (`SHOW TABLES`, MongoDB `getLog`, etcd `/v2/keys/`, listing containers or indices).
+
+  Also passes:
+  - querying third parties about the target, which is OSINT (for example the Microsoft tenant lookup);
+  - CORS checks that only send a foreign `Origin` header;
+  - GraphQL introspection, which reads the API's schema, not its data.
 
   The only list of exclusions is `EXCLUDE_TAGS` and `EXCLUDE_IDS` in `backend/app/scanners/nuclei.py`, each entry with a one-line reason. Add new exclusions there, nowhere else. After any change to Nuclei, its flags or the templates version, run `scripts/check_passive_scope.py` (see CONTRIBUTING.md).
 - Published ports in `docker-compose.yml` bind to `127.0.0.1` only; Postgres, Redis and Juice Shop are not published. Wider exposure is opt-in via `docker-compose.override.yml.example`.

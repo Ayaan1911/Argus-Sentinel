@@ -17,7 +17,8 @@ If you're not sure what string nmap/httpx will actually report, that's fine — 
 **Required by `schema.json`** (every entry, all 3 folders): `description`, `audience_guidance` (all 5 keys: `student`, `developer`, `bug_bounty_hunter`, `pentester`, `security_team`), `learning_resources`, `version`, `last_updated`, `reviewed_by`, and a real `risk_level` (`services`/`technologies`) or `severity` (`vulnerabilities`) — one of the two is mandatory, not optional. **`vulnerabilities/` entries additionally require at least one non-empty `nuclei_tags` or `title_keywords` array** — the validator rejects a vulnerability entry with neither, because without one it can never be matched to a real finding. This is enforced by `schema.json`, not just a style guideline: `python scripts/validate_intelligence.py` fails loudly on any entry missing these, so a "name + description, no real content" placeholder can no longer merge — see the 2026-09 audit in the project's `notes.md` for why this rule exists.
 
 **Strongly recommended, or your entry is technically valid but contributes little beyond guidance text** — see SCHEMA.md for exactly why each of these matters:
-- `services/`: `nmap_service_names` (required; checked against nmap's data by `scripts/validate_intelligence.py`).
+- `services/`: `nmap_service_names` and/or `nmap_product_names` (one is required; both are checked against nmap's data by `scripts/validate_intelligence.py`). Only list a product string a real `-sV` scan of the software actually reports.
+- `vulnerabilities/`: `nuclei_template_ids` when specific templates must map here regardless of their tags.
 - `services/` and `technologies/`: `risk_weight` (0–10), `recommended_actions`, `attack_patterns`, `related_findings`, `correlation_rules` (`amplifies`/`requires`/`mitigates`), `port`, `protocol`.
 - `vulnerabilities/`: `recommended_actions`, `attack_patterns`, `affected_technologies` if it's a technology-specific issue.
 

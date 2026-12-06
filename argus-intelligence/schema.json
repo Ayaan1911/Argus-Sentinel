@@ -45,7 +45,17 @@
     "recommended_actions": { "$ref": "#/$defs/stringArray" },
     "related_findings": { "$ref": "#/$defs/stringArray" },
     "affected_technologies": { "$ref": "#/$defs/stringArray" },
+    "nmap_product_names": {
+      "description": "services/ only: product strings nmap -sV reports (the p/.../ fields of nmap-service-probes), matched exactly after normalizing case and spacing. Checked before nmap_service_names.",
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
     "nuclei_tags": { "$ref": "#/$defs/stringArray" },
+    "nuclei_template_ids": {
+      "description": "vulnerabilities/ only: exact Nuclei template IDs that map to this entry. Checked before nuclei_tags, so a specific template wins over a shared tag.",
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+    },
     "title_keywords": { "$ref": "#/$defs/stringArray" },
 
     "learning_resources": {
@@ -98,12 +108,13 @@
       ]
     },
     {
-      "description": "A vulnerabilities/ entry (identified by carrying vulnerability_class) is unreachable by the correlation engine's tag/keyword matcher unless it has at least one non-empty nuclei_tags or title_keywords array. This is exactly the placeholder bug class fixed in the 2026-09 audit — this rule exists to stop it recurring.",
+      "description": "A vulnerabilities/ entry (identified by carrying vulnerability_class) is unreachable by the correlation engine's tag/keyword matcher unless it has at least one non-empty nuclei_template_ids, nuclei_tags or title_keywords array. This is exactly the placeholder bug class fixed in the 2026-09 audit — this rule exists to stop it recurring.",
       "if": { "required": ["vulnerability_class"] },
       "then": {
         "anyOf": [
           { "required": ["nuclei_tags"], "properties": { "nuclei_tags": { "minItems": 1 } } },
-          { "required": ["title_keywords"], "properties": { "title_keywords": { "minItems": 1 } } }
+          { "required": ["title_keywords"], "properties": { "title_keywords": { "minItems": 1 } } },
+          { "required": ["nuclei_template_ids"] }
         ]
       }
     }

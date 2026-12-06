@@ -1,6 +1,17 @@
 """Check that Nuclei, as Argus runs it, only observes (CLAUDE.md, "Nuclei passive scope").
 
-Runs nuclei with the production argv (app.scanners.nuclei.build_command)
+Two modes, both required after any Nuclei, flag or templates change
+(CONTRIBUTING.md):
+
+  --static   reads the YAML of every template the production argv selects and
+             flags red-flag features (methods other than GET/HEAD/OPTIONS,
+             credentials, login or registration flows, payloads/fuzzing/attack
+             blocks, spoofed headers, cache PURGE, requests to other hosts,
+             intrusive-like tags, misspellings included). Every flagged
+             template must be excluded in nuclei.py or reviewed into
+             passive_scope_reviewed.json with a reason. Covers every protocol.
+
+  (default)  request dump: runs nuclei with the production argv (app.scanners.nuclei.build_command)
 against Juice Shop through a logging proxy started by this script, then checks
 every captured request for attack-shaped content. Exits 1 on any hit not
 covered by ALLOWLIST, or if nuclei did not run to completion.
@@ -14,10 +25,11 @@ captured too, and refused.
 Run it in the worker container, which has nuclei, the pinned templates and
 Juice Shop on its network:
 
+    docker compose run --rm worker python /scripts/check_passive_scope.py --static
     docker compose run --rm worker python /scripts/check_passive_scope.py
 
-Covers HTTP only. Network/JavaScript templates (TCP, SSH, SMB...) do not pass
-through an HTTP proxy; review those by reading the templates.
+The request dump covers HTTP only: network and JavaScript templates (TCP, SSH,
+SMB...) do not pass through an HTTP proxy. The static mode covers them.
 """
 import argparse
 import http.client
@@ -29,8 +41,12 @@ import sys
 import threading
 import time
 import urllib.request
+from difflib import SequenceMatcher
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import unquote, urlsplit
+
+import yaml
 
 sys.path.insert(0, os.environ.get("ARGUS_BACKEND", "/app"))
 from app.scanners.nuclei import COMPLETE_RUN_MIN_RATIO, _final_stats, build_command  # noqa: E402
@@ -182,12 +198,188 @@ def wait_for(url: str, seconds: int = 180) -> None:
             time.sleep(3)
 
 
+# --- Static mode: read every template's YAML for red-flag features ---------
+# A flagged template must be excluded in nuclei.py or reviewed into
+# REVIEWED_FILE (template ID -> the flags it was reviewed for, and why it
+# passes); anything else fails, including a reviewed template that gains a
+# flag after a templates update.
+REVIEWED_FILE = Path(__file__).with_name("passive_scope_reviewed.json")
+TEMPLATES_DIR = Path("/opt/nuclei-templates")
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+TARGET_VAR = re.compile(r"\{\{\s*(BaseURL|RootURL|Hostname|Host|FQDN|Scheme)\s*\}\}", re.I)
+STATIC_SPOOF = re.compile(
+    r"^(x-original-url|x-rewrite-url|x-http-method-override|x-http-method|x-method-override|x-forwarded-host"
+    r"|x-host)\s*:|^(x-forwarded-for|x-real-ip|x-client-ip|client-ip|true-client-ip|x-originating-ip|x-remote-ip"
+    r"|x-remote-addr|forwarded|x-forwarded|x-custom-ip-authorization|x-cluster-client-ip)\s*:"
+    r".*(127\.0\.0\.1|localhost|::1|0\.0\.0\.0)|^host[ \t]*:[ \t]*(localhost|127\.)", re.I | re.M)
+STATIC_CREDS = re.compile(r"^authorization\s*:|[?&\s\"'{,](pass(word|wd)?|pwd|j_password|j_username|user_?name"
+                          r"|login_?name)[\"']?\s*[=:]", re.I | re.M)
+LOGIN_PATH = re.compile(r"log-?in|sign-?in|logon|register|sign-?up|/auth\b|authenticate", re.I)
+JS_LOGIN = re.compile(r"\.(Connect|Login|Auth\w*|Bind|Register)\w*\s*\(", re.I)
+JS_INFO_ONLY = re.compile(r"\.Connect\w*InfoMode\s*\(", re.I)  # SSH handshake only, no login
+TCP_LOGIN = re.compile(r"^\s*(USER|PASS|AUTH|LOGIN)\b", re.I | re.M)
+ABS_URL = re.compile(r"https?://([^/\s\"'{}]+)", re.I)
+ATTACK_TAGS = {"dos", "fuzz", "fuzzing", "bruteforce", "brute-force", "exploit", "attack", "destructive"}
+
+
+def _raw_request(raw: str) -> tuple[str, str, str, str, str]:
+    """(method, request target, headers, body, @-directives) of a raw request."""
+    lines = raw.replace("\r", "").split("\n")
+    directives = "\n".join(line for line in lines if line.lstrip().startswith("@"))
+    while lines and (not lines[0].strip() or lines[0].lstrip().startswith("@")):
+        lines.pop(0)
+    head, _, body = "\n".join(lines).partition("\n\n")
+    first, _, headers = head.partition("\n")
+    parts = first.split(" ")
+    return parts[0].upper() or "GET", parts[1] if len(parts) > 1 else "", headers, body, directives
+
+
+def _payload_values(block: dict) -> list[str]:
+    values = []
+    for value in (block.get("payloads") or {}).values():
+        if isinstance(value, list):
+            values += [str(v) for v in value]
+        elif (TEMPLATES_DIR / str(value)).is_file():  # a wordlist file shipped with the templates
+            values += (TEMPLATES_DIR / str(value)).read_text(encoding="utf-8", errors="replace").splitlines()
+        else:
+            values.append(str(value))
+    return values
+
+
+def _tag_flags(info: dict) -> set[str]:
+    tags = info.get("tags") or []
+    tags = [t.strip().lower() for t in (tags.split(",") if isinstance(tags, str) else tags)]
+    # SequenceMatcher catches misspellings such as nacos-create-user's "instrusive"
+    return {f"tag {t}" for t in tags
+            if t in ATTACK_TAGS or SequenceMatcher(None, t, "intrusive").ratio() >= 0.75}
+
+
+def _http_flags(block: dict) -> set[str]:
+    flags = set()
+    headers = "\n".join(f"{k}: {v}" for k, v in (block.get("headers") or {}).items())
+    reqs = [(str(block.get("method", "GET")).upper(), str(p), headers, str(block.get("body") or ""), "")
+            for p in block.get("path") or []]
+    reqs += [_raw_request(str(raw)) for raw in block.get("raw") or []]
+    for method, target, hdrs, body, directives in reqs:
+        if method in ("PURGE", "BAN"):
+            flags.add("cache PURGE")
+        elif method not in SAFE_METHODS:
+            flags.add(f"method {method}")
+        if STATIC_CREDS.search(f"{target}\n{hdrs}\n{body}"):
+            flags.add("credentials")
+        if LOGIN_PATH.search(target) and (method not in SAFE_METHODS or body.strip()):
+            flags.add("login/registration flow")
+        if STATIC_SPOOF.search(hdrs):
+            flags.add("header spoofing")
+        hosts = ABS_URL.findall(f"{target}\n{directives}")
+        hosts += re.findall(r"^host[ \t]*:[ \t]*(\S+)", hdrs, re.I | re.M)
+        flags |= {f"third-party host {h}" for h in hosts if not TARGET_VAR.search(h) and not h.startswith("{{")}
+    return flags
+
+
+def _payload_flags(block: dict) -> set[str]:
+    flags = {"payloads/fuzzing/attack"} if any(k in block for k in ("payloads", "fuzzing", "attack")) else set()
+    if any(re.search(r"user|pass|pwd|login|cred", str(k), re.I) for k in block.get("payloads") or {}):
+        flags.add("credentials")
+    for value in _payload_values(block):
+        decoded = unquote(unquote(value))
+        flags |= {f"attack-shaped payload: {name}" for name, pat in DECODED_PATTERNS.items()
+                  if re.search(pat, decoded, re.I)}
+        if re.search(BYPASS_PATH, value.split("?")[0], re.I):
+            flags.add("attack-shaped payload: filter bypass")
+    return flags
+
+
+def red_flags(template: dict) -> list[str]:
+    flags = _tag_flags(template.get("info") or {})
+    for block in (template.get("http") or []) + (template.get("requests") or []):
+        flags |= _http_flags(block) | _payload_flags(block)
+    for block in (template.get("tcp") or []) + (template.get("network") or []):
+        for item in block.get("inputs") or []:
+            data = str(item.get("data", ""))
+            if item.get("type") == "hex":
+                try:
+                    data = bytes.fromhex(data).decode("latin-1")
+                except ValueError:
+                    pass
+            if TCP_LOGIN.search(data):
+                flags.add("login/registration flow")
+        flags |= _payload_flags(block)
+    for block in template.get("javascript") or []:
+        if JS_LOGIN.search(JS_INFO_ONLY.sub("", str(block.get("code", "")))):
+            flags.add("login/registration flow")
+        if re.search(r"pass(word)?|user(name)?", json.dumps(block.get("args") or {}), re.I):
+            flags.add("credentials")
+        flags |= {f"third-party host {v}" for v in (block.get("args") or {}).values()
+                  if isinstance(v, str) and ABS_URL.search(v) and not TARGET_VAR.search(v)}
+        flags |= _payload_flags(block)
+    return sorted(flags)
+
+
+def _list_templates(command: list[str]) -> set[str]:
+    proc = subprocess.run(command + ["-tl"], capture_output=True, text=True, timeout=600)
+    found = {line.strip() for line in proc.stdout.splitlines() if line.strip().endswith((".yaml", ".yml"))}
+    if not found:
+        sys.exit(f"nuclei -tl listed no templates (exit {proc.returncode}): {proc.stderr[-400:]}")
+    return found
+
+
+def _without_exclusions(command: list[str]) -> list[str]:
+    out, skip = [], False
+    for arg in command:
+        if skip or arg in ("-etags", "-eid"):
+            skip = not skip
+            continue
+        out.append(arg)
+    return out
+
+
+def static_check(target: str) -> int:
+    loaded = _list_templates(build_command([target]))
+    candidates = _list_templates(_without_exclusions(build_command([target])))
+    reviewed = json.loads(REVIEWED_FILE.read_text(encoding="utf-8"))
+    failures, flagged_loaded, excluded, ok = [], set(), 0, 0
+    for path in sorted(candidates):
+        with open(path, encoding="utf-8") as f:
+            template = yaml.safe_load(f)
+        flags = red_flags(template)
+        if not flags:
+            continue
+        if path not in loaded:
+            excluded += 1
+            continue
+        tid = template["id"]
+        flagged_loaded.add(tid)
+        entry = reviewed.get(tid)
+        if entry is None:
+            failures.append(f"{tid}: {', '.join(flags)} (not reviewed: exclude it in nuclei.py, "
+                            f"or review it into {REVIEWED_FILE.name})")
+        elif not set(flags) <= set(entry["flags"]):
+            failures.append(f"{tid}: new since review: {', '.join(sorted(set(flags) - set(entry['flags'])))}")
+        else:
+            ok += 1
+    failures += [f"{tid}: reviewed entry no longer matches a flagged, loaded template; remove it"
+                 for tid in sorted(set(reviewed) - flagged_loaded)]
+    print(f"static: {len(candidates)} templates selected, {len(loaded)} loaded; flagged: {excluded} excluded, "
+          f"{ok} reviewed, {len(failures)} problem(s)")
+    if failures:
+        print("\nFAIL:")
+        for line in failures:
+            print("  ", line)
+        return 1
+    print("PASS: every flagged template is excluded or reviewed")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--target", default="http://juice-shop:3000")
     ap.add_argument("--port", type=int, default=8899, help="local proxy port")
     ap.add_argument("--log", help="also write the captured requests here (JSON lines)")
+    ap.add_argument("--static", action="store_true", help="read template YAML instead of dumping requests")
     args = ap.parse_args()
+    if args.static:
+        return static_check(args.target)
 
     LoggingProxy.upstream = urlsplit(args.target)
     LoggingProxy.self_addr = f"127.0.0.1:{args.port}"

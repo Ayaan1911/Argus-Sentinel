@@ -153,7 +153,7 @@ All three are backed by **`argus-intelligence/`**, a 45-entry JSON knowledge bas
 - **Rate limiting** — scan creation (`POST /api/v1/scans/`) is limited to 5 requests/minute per client.
 - **CORS** — restricted to the origins listed in `ALLOWED_ORIGINS` (`.env`), not wide open.
 - **Least-privilege containers** — the API and worker run as an unprivileged user with every Linux capability dropped. The worker gets back only `NET_RAW`, which the nmap binary alone holds as a file capability, so nmap still runs real SYN scans.
-- **Passive scanning** — Argus only observes. Nuclei runs exposure, misconfiguration and technology templates, minus every template whose requests exploit, bypass a control (including logging in), reach elsewhere, inject attack-shaped input or change state. That is 17 tags and 109 template IDs, each excluded with its reason in `backend/app/scanners/nuclei.py`. `scripts/check_passive_scope.py` checks every request Nuclei sends to Juice Shop against that rule.
+- **Passive scanning** — Argus only observes. Nuclei runs exposure, misconfiguration and technology templates, minus every template whose requests exploit, bypass a control (including logging in), reach elsewhere, inject attack-shaped input, change state, or read what an open database or service stores (status and version probes stay). That is 17 tags and 151 template IDs, each excluded with its reason in `backend/app/scanners/nuclei.py`. `scripts/check_passive_scope.py` reads every selected template for red flags (`--static`) and checks every request Nuclei sends to Juice Shop against that rule.
 
 ## Frontend
 

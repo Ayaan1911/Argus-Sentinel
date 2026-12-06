@@ -339,7 +339,11 @@ def test_nuclei_excludes_attack_shaped_template_ids():
     # templates excluded on 2026-12-06.
     assert {"git-config-nginxoffbyslash", "aem-gql-servlet", "aem-default-get-servlet",
             "apache-server-status-localhost", "CVE-2023-4966", "unauth-psql",
-            "nacos-create-user", "github-personal-access", "waf-detect"} <= excluded
+            "nacos-create-user", "github-personal-access", "waf-detect",
+            # read what a service stores (database names, logs, camera images)
+            "greptimedb-unauth", "mongodb-unauth", "brickcom-camera-unauth-snapshot"} <= excluded
+    # status/version probes of open services stay: they only prove open access
+    assert not {"exposed-redis", "memcached-stats", "manticore-unauth", "exposed-dockerd"} & excluded
     assert "default-login" in _arg(captured["command"], "-etags").split(",")
 
 

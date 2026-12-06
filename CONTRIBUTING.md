@@ -34,7 +34,7 @@ If you want to iterate on the backend outside Docker (faster reload than rebuild
 ## Running Tests
 
 ```bash
-cd backend && pytest        # 171 tests
+cd backend && pytest        # 178 tests
 cd frontend && npm test     # vitest, 27 tests
 ```
 
@@ -56,18 +56,38 @@ This is also wired into the backend test suite (`test_intelligence_schema.py`) â
 
 ## Nuclei Changes: Passive-Scope Check (required)
 
-Argus only observes: Nuclei must never send a request that tries to exploit, bypass a control, make the server read or reach something it shouldn't, inject attack-shaped input or change state. The rule is in [CLAUDE.md](CLAUDE.md#4-conventions); the excluded tags and template IDs, each with its reason, are `EXCLUDE_TAGS` and `EXCLUDE_IDS` in `backend/app/scanners/nuclei.py`.
+Argus only observes: Nuclei must never send a request that tries to exploit, bypass a control, make the server read or reach something it shouldn't, inject attack-shaped input, change state, or read what a database or service stores (proving it answers without a login, with status or version information, is fine). The rule is in [CLAUDE.md](CLAUDE.md#4-conventions); the excluded tags and template IDs, each with its reason, are `EXCLUDE_TAGS` and `EXCLUDE_IDS` in `backend/app/scanners/nuclei.py`.
 
-**After any change to the Nuclei version, the templates version, or the Nuclei flags, tags or exclusions**, rebuild and run:
+**After any change to the Nuclei version, the templates version, or the Nuclei flags, tags or exclusions**, rebuild and run both modes of the check:
 
 ```bash
 docker compose build worker
+docker compose run --rm worker python /scripts/check_passive_scope.py --static
 docker compose run --rm worker python /scripts/check_passive_scope.py
 ```
 
-It runs Nuclei with the production argv against Juice Shop through a logging proxy and checks every request for SQL, script or command injection, path traversal (`../`, `..;/`, `/%20../` and other forms), cloud-metadata hosts, filter-bypass URLs and spoofed client-IP headers, credentials, state-changing methods and requests to other hosts. It exits non-zero on any hit that isn't on its short, reasoned `ALLOWLIST`; include its output in the PR.
+Include both outputs in the PR. Each mode exits non-zero on a problem.
 
-A hit means a template fails the rule: exclude it in `nuclei.py` with a one-line reason. Only allowlist a request that does not, in fact, break the rule. The check covers HTTP only, so read any new network or JavaScript template (TCP, SSH, SMB...) by hand.
+- **`--static`** reads the YAML of every template the production flags select and flags red-flag features:
+  - any method other than GET, HEAD or OPTIONS, and cache PURGE;
+  - credential or password fields, and login or registration flows (HTTP, TCP and JavaScript);
+  - `payloads`, `fuzzing` and `attack` blocks, and payload values that look like injection, traversal or filter bypasses;
+  - spoofed headers (`X-Forwarded-For: 127.0.0.1`, `Host: localhost`, URL and method overrides);
+  - requests to any host other than the target;
+  - intrusive-like tags, misspellings included (`instrusive`).
+
+  Every flagged template that still loads must be listed in `scripts/passive_scope_reviewed.json` with the flags it was reviewed for and why it passes. The check fails on a flagged template that is neither excluded nor reviewed, on a reviewed template that gains a new flag, and on a stale entry. It covers every protocol, network and JavaScript templates included.
+- **The default request-dump mode** runs Nuclei with the production flags against Juice Shop through a logging proxy. It checks every request for:
+  - SQL, script or command injection;
+  - path traversal (`../`, `..;/`, `/%20../` and other forms);
+  - cloud-metadata hosts, filter-bypass URLs and spoofed client-IP headers;
+  - credentials, state-changing methods, and requests to other hosts.
+
+  It fails on any hit that isn't on its short, reasoned `ALLOWLIST`. It covers HTTP only.
+
+A flagged template or a hit means one of two things:
+- The template fails the rule: exclude it in `nuclei.py` with a one-line reason.
+- It doesn't break the rule: review or allowlist it, and write down why.
 
 ## Code Conventions
 

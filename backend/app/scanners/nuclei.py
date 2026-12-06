@@ -12,7 +12,9 @@ SELECT_TAGS = "exposure,misconfig,tech"
 # Passive scope (rule in CLAUDE.md, "Nuclei passive scope"): Argus only
 # observes. A template is excluded if its requests try to exploit, bypass a
 # control, trick the server into reading or reaching something it shouldn't,
-# or inject attack-shaped input, judged by what it sends, not by its tags.
+# inject attack-shaped input, change state, or read what a database or
+# service stores (status or version info proving it answers without a login
+# passes), judged by what it sends, not by its tags.
 # This is the one list of exclusions; each entry says why. "-etags" wins over
 # "-tags". scripts/check_passive_scope.py checks the result against Juice Shop.
 EXCLUDE_TAGS = {
@@ -32,8 +34,7 @@ EXCLUDE_TAGS = {
     "upload": "uploads files to the target",
     "lfr": "local file read probes that the tags above miss",
     "metadata": "asks open proxies for cloud-metadata endpoints",
-    "default-login": "logs in with default credentials (also drops the passive "
-                     "brickcom-camera-unauth-snapshot, which shares the tag)",
+    "default-login": "logs in with default credentials",
 }
 
 EXCLUDE_IDS = {
@@ -153,6 +154,52 @@ EXCLUDE_IDS = {
     "zenscrape-api-key": "tries a found key against Zenscrape",
     "zenserp-api-key": "tries a found key against Zenserp",
     "intercom-identity-misconfiguration": "sends a found app ID and an email to Intercom",
+    # Reads what a database or service stores. Proving it answers without a
+    # login with status or version info passes (Redis INFO, memcached stats,
+    # SHOW STATUS, Docker /_ping and /version, etcd /v3/auth/status).
+    "brickcom-camera-unauth-snapshot": "downloads a camera image",
+    "mongodb-unauth": "reads the MongoDB server log (getLog)",
+    "exposed-zookeeper": "lists the ZooKeeper data tree (getChildren /)",
+    "sap-router-info-leak": "reads SAProuter's route table and connected clients",
+    "apache-rocketmq-broker-unauth": "reads a RocketMQ topic's routing data",
+    "CVE-2019-20933": "lists InfluxDB databases (SHOW DATABASES)",
+    "clickhouse-unauth-api": "lists ClickHouse databases (SHOW DATABASES)",
+    "greptimedb-unauth": "lists GreptimeDB tables (SHOW TABLES)",
+    "elasticsearch": "lists Elasticsearch indices and searches all documents",
+    "apache-couchdb-unauth": "reads CouchDB's stored server configuration",
+    "http-etcd-unauthenticated-api-data-leak": "reads the roles stored in etcd",
+    "unauth-etcd-server": "reads the keys stored in etcd",
+    "couchbase-buckets-api": "lists Couchbase buckets",
+    "chroma-api-exposure": "lists ChromaDB collections",
+    "unauth-qdrantui": "lists Qdrant collections",
+    "meilisearch-unauth": "lists Meilisearch indexes",
+    "grafana-loki-api-exposure": "reads Loki's stored log labels",
+    "grafana-unauth-access": "lists Grafana dashboards, users and data sources",
+    "unauthenticated-mongo-express": "reads MongoDB's admin.system.users collection",
+    "confluent-schema-registry-unauth": "lists the stored schema subjects",
+    "cockroachdb-information-disclosure": "reads CockroachDB's recent SQL statements",
+    "argo-workflows-unauth": "lists Argo workflows",
+    "kubernetes-pods-api": "lists the kubelet's pods",
+    "kubernetes-web-view": "reads a cluster's resources through Kubernetes Web View",
+    "CVE-2022-45933": "reads kube-system objects through KubeView",
+    "CVE-2023-22478": "reads KubePi's login logs",
+    "CVE-2023-22480": "downloads a cluster kubeconfig from KubeOperator",
+    "CVE-2023-28432": "makes MinIO return its environment, root credentials included",
+    "docker-daemon-exposed": "lists the Docker daemon's containers",
+    "misconfigured-docker": "lists the Docker daemon's images",
+    "docker-registry": "lists a Docker registry's repositories",
+    "blockchain-rpc-txpool-exposed": "reads a node's pending transactions (txpool_content)",
+    "sap-abapreadsyslog-disclosure": "reads SAP's system log through SAPControl",
+    "sap-getenvironment-disclosure": "reads the SAP instance's environment through SAPControl",
+    "sap-listconfigfiles-disclosure": "lists SAP's configuration files through SAPControl",
+    "sap-listlogfiles-disclosure": "lists SAP's log files through SAPControl",
+    "sap-readlogfile-disclosure": "reads an SAP developer trace log through SAPControl",
+    "salesforce-community-misconfig": "reads Contact records through the Aura API",
+    # Found by the static check (scripts/check_passive_scope.py --static)
+    "CVE-2021-44848": "calls the password-change endpoint for the administrator account",
+    "CVE-2024-6845": "sends a crafted key value to make the plugin return its stored OpenAI key",
+    "nacos-version": "sends empty accessToken and username parameters, the form used against Nacos's auth filter",
+    "oauth2-detect": "attempts a token exchange with a placeholder client secret",
 }
 
 # Complete runs took up to ~450 s (scanme.nmap.org, 2026-12-06), so 900 s

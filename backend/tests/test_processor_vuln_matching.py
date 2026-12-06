@@ -92,17 +92,23 @@ def test_exposed_env_matches():
     assert result["severity"] in ("critical", "high")  # severity comes from finding_data, not the KB entry
 
 
-def test_default_credentials_matches():
-    raw = {
-        "source": "nuclei",
-        "type": "vulnerability",
-        "title": "Generic Default Login",
-        "raw_data": {
-            "info": {"name": "Generic Default Login", "severity": "critical", "tags": ["default-login"]},
-        }
-    }
-    result = processor.process(raw, scan_id="test-scan-creds", audience="student")
-    assert result["technical_impact"] != "Unknown"
+def test_default_credentials_matches_its_panel_templates_by_id():
+    # Real loaded template (nuclei-templates v10.5.4): tags panel/exposure would
+    # pick exposed_admin_panel; the listed template ID takes precedence.
+    raw_data = {"template-id": "ambari-exposure",
+                "info": {"name": "Apache Ambari Exposure Admin Login Panel", "severity": "info",
+                         "tags": ["panel", "apache", "ambari", "exposure", "discovery"]}}
+    entry = processor._match_vuln_entry(raw_data, "Apache Ambari Exposure Admin Login Panel: http://t")
+    assert "ambari-exposure" in entry["nuclei_template_ids"]
+    assert "default credentials" in entry["vulnerability_class"].lower()
+
+
+def test_other_panels_still_get_exposed_admin_panel():
+    raw_data = {"template-id": "konga-panel",
+                "info": {"name": "Konga Panel - Detect", "severity": "info",
+                         "tags": ["panel", "konga", "tech", "discovery"]}}
+    entry = processor._match_vuln_entry(raw_data, "Konga Panel - Detect: http://t")
+    assert entry["vulnerability_class"] == "Exposed Admin Panel"
 
 
 def test_exposed_cicd_config_matches():
@@ -256,3 +262,17 @@ def test_port_finding_uses_nmap_name_and_falls_back_to_generic_port():
         out = processor.process({"type": "port", "title": f"Port 53/tcp: {name}", "source": "nmap",
                                  "raw_data": {"service": name}}, "scan", "developer")
         assert out["technical_impact"] == want["description"], name
+
+
+def test_port_finding_matches_nmap_product_exactly(monkeypatch):
+    # No entry lists a product yet (real -sV of current MinIO and Elasticsearch
+    # 8 reports neither product, 2026-12-06), so give one a real nmap product
+    # string; nmap reports that service as "http".
+    es = dict(processor.loader.get_service("elasticsearch"), nmap_product_names=["Elasticsearch REST API"])
+    monkeypatch.setitem(processor.loader.data["services"], "elasticsearch", es)
+    http = processor.loader.get_service("http")
+    for product, want in (("Elasticsearch REST API", es), ("elasticsearch  rest API", es),
+                          ("Elasticsearch", http), ("Elasticsearch REST API proxy", http)):  # no substrings
+        out = processor.process({"type": "port", "title": "Port 9200/tcp: http", "source": "nmap",
+                                 "raw_data": {"service": "http", "product": product}}, "scan", "developer")
+        assert out["technical_impact"] == want["description"], product

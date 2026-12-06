@@ -32,6 +32,7 @@ class FindingProcessor:
         no code change needed here.
 
         Strategy:
+        0. Exact template ID listed in an entry's "nuclei_template_ids".
         1. Tag-based match on distinctive tags only (see _distinctive_tags):
            the entry sharing the most of them wins. Generic tags such as
            "exposure" never decide the match on their own.
@@ -42,6 +43,11 @@ class FindingProcessor:
         tags = {str(tag).lower() for tag in info.get("tags", [])} & self.distinctive_tags
         title_l = title.lower()
         vulns = self.loader.data.get("vulnerabilities", {})
+
+        template_id = str(raw_data.get("template-id", ""))
+        for entry in vulns.values():
+            if template_id and template_id in entry.get("nuclei_template_ids", []):
+                return entry
 
         best_entry, best_score = None, 0
         for entry in vulns.values():
@@ -86,8 +92,11 @@ class FindingProcessor:
 
         kb_entry = None
         if f_type in ["port", "service"]:
-            # nmap's service name, e.g. "domain" -> services/dns.json
-            kb_entry = self.loader.match_nmap_service(raw_data.get("service", ""))
+            # nmap's product first (MinIO and Elasticsearch's REST API are
+            # reported as service "http"), then its service name, e.g.
+            # "domain" -> services/dns.json
+            kb_entry = (self.loader.match_nmap_product(raw_data.get("product", ""))
+                        or self.loader.match_nmap_service(raw_data.get("service", "")))
             # Fallback: unidentified/tcpwrapped ports get generic port guidance
             if kb_entry is None:
                 kb_entry = self.loader.get_service("generic_port")

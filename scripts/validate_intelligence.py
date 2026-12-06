@@ -12,8 +12,9 @@ silently breaking the intelligence loader at runtime (loader.py currently
 just logs a warning and skips a file it can't parse, which is easy to miss).
 
 Also checks every services/ entry's nmap_service_names against nmap's own
-data (nmap-services and nmap-service-probes) from the worker image, so a
-made-up name fails. That data is read from $NMAP_DATADIR, or
+data (nmap-services and nmap-service-probes) from the worker image, and its
+nmap_product_names against the p/.../ product fields of nmap-service-probes
+(compared after normalizing case and spacing), so a made-up name fails. That data is read from $NMAP_DATADIR, or
 /usr/local/share/nmap when run inside the image, or else out of the local
 worker image ($ARGUS_WORKER_IMAGE, default argus-sentinel-worker) via Docker;
 if none is available the check fails rather than being skipped.
@@ -23,6 +24,7 @@ which calls validate() directly and asserts no errors.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -86,16 +88,25 @@ def validate() -> list[str]:
     return errors
 
 
-def _parse_nmap_names(services: str, probes: str) -> set[str]:
+def normalize_product(name: str) -> str:
+    """Case and spacing only, as loader.match_nmap_product() compares them."""
+    return " ".join(str(name).lower().split())
+
+
+def _parse_nmap_names(services: str, probes: str) -> dict[str, set[str]]:
     names = {line.split()[0] for line in services.splitlines()
              if line.strip() and not line.startswith("#")}
     names |= {line.split()[1] for line in probes.splitlines()
               if line.startswith(("match ", "softmatch "))}
-    return names
+    # p/Product/ (any delimiter); "$1"-style products are filled in per host.
+    products = {normalize_product(m.group(2)) for m in re.finditer(
+        r"^(?:soft)?match \S+ .*? p([/|])(.*?)\1", probes, re.M) if "$" not in m.group(2)}
+    return {"service": names, "product": products}
 
 
-def nmap_known_names() -> tuple[set[str] | None, str]:
-    """Every service name nmap can report, and where it came from (None if unavailable)."""
+def nmap_known_names() -> tuple[dict[str, set[str]] | None, str]:
+    """Every service name and fixed product name nmap can report, and where
+    they came from (None if unavailable)."""
     datadir = Path(os.environ.get("NMAP_DATADIR", NMAP_SHARE))
     files = [datadir / "nmap-services", datadir / "nmap-service-probes"]
     if all(f.is_file() for f in files):
@@ -114,34 +125,40 @@ def nmap_known_names() -> tuple[set[str] | None, str]:
     return _parse_nmap_names(*out.stdout.split(split, 1)), f"image {image}"
 
 
-def validate_nmap_service_names(known: set[str] | None = None) -> list[str]:
-    """Each nmap-matched services/ entry lists real nmap names, none claimed twice."""
+def validate_nmap_service_names(known: dict[str, set[str]] | None = None) -> list[str]:
+    """Each nmap-matched services/ entry lists real nmap service and product
+    names, none claimed twice."""
     errors: list[str] = []
     source = "given set"
     if known is None:
         known, source = nmap_known_names()
         if known is None:
             return [f"nmap_service_names: cannot check against nmap's data: {source}"]
-    owner: dict[str, str] = {}
+    owner: dict[tuple[str, str], str] = {}
     for json_file in sorted((INTELLIGENCE_DIR / "services").glob("*.json")):
         rel = _relative(json_file)
         try:
-            names = json.loads(json_file.read_text(encoding="utf-8")).get("nmap_service_names")
+            entry = json.loads(json_file.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             continue  # already reported by validate()
+        fields = {"service": entry.get("nmap_service_names") or [],
+                  "product": [normalize_product(p) for p in entry.get("nmap_product_names") or []]}
         if json_file.stem in NOT_NMAP_MATCHED:
-            if names:
-                errors.append(f"{rel}: '{json_file.stem}' is matched by finding type; drop nmap_service_names")
+            if fields["service"] or fields["product"]:
+                errors.append(f"{rel}: '{json_file.stem}' is matched by finding type; drop its nmap names")
             continue
-        if not names:
-            errors.append(f"{rel}: missing nmap_service_names, so no port finding can ever match it")
+        if not fields["service"] and not fields["product"]:
+            errors.append(f"{rel}: missing nmap_service_names and nmap_product_names, "
+                          "so no port finding can ever match it")
             continue
-        for name in names:
-            if name not in known:
-                errors.append(f"{rel}: nmap_service_names '{name}' is not a service name nmap reports ({source})")
-            if name in owner:
-                errors.append(f"{rel}: nmap_service_names '{name}' is also claimed by {owner[name]}")
-            owner[name] = rel
+        for kind, names in fields.items():
+            field = f"nmap_{kind}_names"
+            for name in names:
+                if name not in known[kind]:
+                    errors.append(f"{rel}: {field} '{name}' is not a {kind} name nmap reports ({source})")
+                if (kind, name) in owner:
+                    errors.append(f"{rel}: {field} '{name}' is also claimed by {owner[kind, name]}")
+                owner[kind, name] = rel
     return errors
 
 

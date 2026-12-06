@@ -41,6 +41,14 @@ class IntelligenceLoader:
     def get_service(self, name: str):
         return self.data["services"].get(name.lower())
 
+    def match_nmap_product(self, product: str):
+        """The services/ entry whose nmap_product_names lists nmap -sV's product,
+        compared exactly after normalizing case and spacing (no substrings)."""
+        key = " ".join((product or "").lower().split())
+        return next((e for e in self.data["services"].values()
+                     if key in {" ".join(p.lower().split()) for p in e.get("nmap_product_names", [])}),
+                    None) if key else None
+
     def match_nmap_service(self, nmap_name: str):
         """The services/ entry whose nmap_service_names lists the name nmap reported."""
         key = (nmap_name or "").lower()

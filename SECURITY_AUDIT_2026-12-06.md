@@ -92,7 +92,39 @@ None of these is a remote unauthenticated compromise of a properly deployed **de
   - **Repeatable check:** `scripts/check_passive_scope.py` runs Nuclei with the production argv against Juice Shop through a logging proxy that *is* the target, so even raw requests that ignore `-proxy` are captured. It checks every request for injection, traversal (`../`, `..;/`, `/%20../` and others), cloud-metadata hosts, filter-bypass paths and spoofed headers, credentials, state-changing methods and other hosts. It fails on any hit not on its three-entry allowlist (`wp-sym404`, `cloudfoundry-detect`, `azure-domain-tenant`, each with its reason).
     - Final run: 4,675 HTTP requests captured, every one within scope; 13 matches, the same templates as a production scan. A direct `-debug-req` run dumped 4,684 HTTP requests of 5,018 sent; the rest are TCP, SSH and other non-HTTP probes, outside what an HTTP proxy can see.
     - CONTRIBUTING.md makes the check required after any Nuclei, template or flag change.
-  - **Side effect on the library:** the `default_credentials` entry is now matched by no loaded template (it was fed by the `default-login` family). The entry is kept pending a decision.
+  - **Side effect on the library:** the `default_credentials` entry is now matched by no loaded template (it was fed by the `default-login` family). The entry is kept pending a decision. *Resolved below.*
+- **Rule refinement and static template check (2026-12-06, second pass).**
+  - **The refined rule** (CLAUDE.md): a database or service that answers without a login may be shown to be open with status or version information only. Reading what it stores is excluded: database and table names, logs, keys, records, files, camera images. Also allowed: querying third parties about the target (OSINT such as the Microsoft tenant lookup), and CORS checks that only send a foreign `Origin` header.
+  - **Database and service checks, template by template.**
+    - Kept, because they only prove open access:
+      - Redis `INFO`, memcached `stats`, Manticore `SHOW STATUS`;
+      - Docker `/_ping` and `/version`, etcd `/v3/auth/status` and `/members`, Consul health, ChromaDB heartbeat, Qdrant telemetry, CockroachDB `_status/nodes`;
+      - SAP `GetVersionInfo`, the MySQL and TiDB handshake, the SSH handshake, EPMD names, Dubbo `help`, Ganglia's XML status dump;
+      - the metrics and exporter endpoints.
+    - 30 templates excluded for reading stored contents, among them:
+      - database and table names: InfluxDB, ClickHouse and GreptimeDB `SHOW DATABASES`/`SHOW TABLES`;
+      - logs: MongoDB `getLog`, Loki labels;
+      - stored data: ZooKeeper `getChildren /`, etcd `/v2/keys/` and roles, Elasticsearch `_cat/indices` and `_all/_search`, CouchDB `_config`;
+      - listings: Couchbase buckets, Chroma, Qdrant and Meilisearch collections, Docker containers, images and registry catalog, kubelet pods;
+      - Mongo Express `system.users` and Grafana users and data sources.
+    - The static check then added 7 more: Ethereum `txpool_content`, five SAPControl log, environment and config-file reads, and Salesforce Aura Contact records.
+    - `brickcom-camera-unauth-snapshot` is now excluded by ID, with the reason "downloads a camera image", not only through the shared `default-login` tag.
+  - **Scope of the refinement, as applied:** it covers databases and infrastructure services (data stores, caches, brokers, container and cluster APIs, monitoring stores). Web applications whose own API returns data without a login (WordPress plugin AJAX reads, GitLab's GraphQL user list, SiYuan's publish API) are still treated as reading an endpoint in its normal form. That boundary is recorded as a decision for the owner.
+  - **Static template check:** `scripts/check_passive_scope.py --static` reads the YAML of every template the production flags select and flags red-flag features:
+    - methods other than GET/HEAD/OPTIONS, and cache PURGE;
+    - credentials, and login or registration flows over HTTP, TCP and JavaScript;
+    - payloads, fuzzing and attack blocks, and attack-shaped payload values;
+    - spoofed headers, and requests to other hosts;
+    - intrusive-like tags, misspellings included.
+
+    A flagged template must be excluded or listed in `scripts/passive_scope_reviewed.json` with the flags reviewed and why it passes. A new flag on a reviewed template fails the check.
+    - First run: 4 more templates fail the rule and are excluded: the Thinfinity password-change endpoint, the SmartSearchWP crafted key, `oauth2-detect`'s placeholder token exchange, and Nacos's empty-token form. Together with the 7 stored-content reads above, that is 11 found by this check.
+    - Final run: 3,305 templates selected, 3,018 loaded. Of the flagged templates, 182 are excluded and 360 reviewed (289 of them only for fixed-value payload lists, each checked against the attack patterns). No problems.
+    - Exclusions now total 17 tags and 151 IDs.
+  - **Request-dump check, re-run:** 4,632 HTTP requests captured, all within scope; 13 matches, the same templates as a production scan.
+  - **`default_credentials` outcome:** six loaded, passive panel templates belong to products whose default credentials are publicly documented (each has a `default-login` template in the excluded family). They are `alfresco-detect`, `ambari-exposure`, `fatpipe-mpvpn-panel`, `fatpipe-warp-panel`, `polycom-hdx-web-exposure` and `showdoc-panel`.
+    - The entry was reworked to "Exposed Login Panel With Known Default Credentials", matched on those exact template IDs through a new `nuclei_template_ids` field, checked before tags.
+    - Its guidance tells the owner to confirm on the system that the defaults were changed. Argus never tries them.
 
 ### Nuclei v3.3.9 host-error skipping misbehaves (found in the follow-up pass)
 
@@ -303,7 +335,10 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
     - **Trivy gate added (2026-12-06):** a CI job (`images`) builds the backend image (run by both api and worker), the self-hosted frontend image and the demo frontend image. It scans them with Trivy 0.77.0, pinned by digest, on every push, every pull request and weekly. It fails on any CRITICAL and writes HIGH and below to the job summary.
       - The first local run found 2 CRITICAL in the self-hosted frontend image, both in the npm that ships with `node:20-alpine` (npm 10.8.2's bundled `tar` and `cross-spawn`). `frontend/Dockerfile` now installs npm 11.21.3, the newest that supports Node 20, which removes both.
       - Gate counts (CRITICAL/HIGH): api+worker 0/104, frontend 0/34, frontend-demo 0/13.
-      - Node 20 itself reached end of life in April 2026; moving the frontend images to a current LTS is left for a separate change.
+      - Node 20 itself reached end of life in April 2026. **Moved (2026-12-06, second pass):** both frontend images and CI now use Node 26 "Lithium". It has been Active LTS since 2026-10-28, per the nodejs/Release schedule, and nodejs.org lists 26.14.0 as LTS.
+        - The base images are pinned by digest: `node:26-alpine@sha256:454d0b04…` and the demo's `nginx:alpine@sha256:7fc0fb4a…`.
+        - Node 26 bundles npm 11.21.3, so the separate npm upgrade is gone.
+        - Trivy, CRITICAL/HIGH: api+worker 0/104, frontend 0/20 (was 0/34), frontend-demo 0/13.
 
 **SC-2 [MEDIUM] `backend/Dockerfile:9-30` — Binaries and templates are downloaded without integrity checks.**
 - **Description:** The binaries are fetched over HTTPS with `wget` but no checksum or signature verification. Nuclei templates are fetched unpinned at build time with `|| true`, so a failed download produces an image with no templates while the build still "succeeds".
@@ -362,6 +397,14 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
     - **From the host's LAN IP:** 5173, 8000, 3000, 5432 and 6379 all refused.
     - **From loopback:** the frontend `200`; `/health` `200` with database and Redis connected; the API `401` without a key and `200` through the frontend proxy.
     - The browser run under AS-1 used this stack.
+
+**Product-name matching for nmap (2026-12-06, second pass), not part of an original finding.**
+- Services can now match on nmap `-sV`'s product string, through a new `nmap_product_names` field. Matching is exact after normalizing case and spacing. The validator requires each name to be a fixed `p/.../` field of `nmap-service-probes` in the worker image, and a test shows a made-up product name fails.
+- **Not used yet, by evidence.** Real scans by Argus's own nmap stage (nmap 7.993) found:
+  - MinIO RELEASE.2026-11-23 on ports 9000 and 9001: "Golang net/http server". nmap's MinIO signatures expect `Server: MinIO` to be followed directly by `Vary: Origin`, and current MinIO sends `Strict-Transport-Security` between them.
+  - Elasticsearch 8.17.0 on 9200 and 9300: unidentified (`wap-wsp?`, `vrace?`). nmap stops after its GenericLines probe and never sends the GET its "Elasticsearch REST API" signature would match.
+
+  So MinIO stays removed and Elasticsearch gets no product names. The existing `elasticsearch` service name also did not come back for 8.17.
 
 **DI-2 [MEDIUM] `backend/Dockerfile` (no `USER`), `docker-compose.yml:36-39, 57-60` — Every container runs as root, and the worker has a writable bind mount of the source tree.**
 - **Description:** The API and worker run as uid 0. In self-hosted mode the worker mounts `./backend:/app` read-write while running nmap and nuclei against hostile targets as root. A scanner exploit could therefore modify host source code. No `cap_drop`, `read_only` or `no-new-privileges` is set.

@@ -1,0 +1,2169 @@
+{
+ "CVE-2019-5513": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "POSTs a read-only get-configuration request to the Horizon broker; normal-form read of the exposed document"
+ },
+ "CVE-2020-26413": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL query GitLab answers without a login (user list); a read of an application API in its normal form"
+ },
+ "CVE-2021-37305": {
+  "flags": [
+   "credentials"
+  ],
+  "reason": "GET of a user lookup with username=admin as the lookup key; not a login"
+ },
+ "CVE-2023-41735": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "POST to the plugin's export endpoint; returns the export, changes nothing"
+ },
+ "CVE-2023-5561": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 2 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "CVE-2023-6214": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
+ },
+ "CVE-2024-0235": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
+ },
+ "CVE-2024-0593": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
+ },
+ "CVE-2024-13609": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 6 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "CVE-2024-1380": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "WordPress POST asking Relevanssi for its query-log export; read only"
+ },
+ "CVE-2024-48455": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "POSTs the router's own read call (skk_get) that answers without a login"
+ },
+ "CVE-2024-56512": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 2 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "CVE-2024-6455": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
+ },
+ "CVE-2025-12536": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 2 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "CVE-2025-29925": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 2 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "CVE-2025-46554": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 2 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "CVE-2025-53364": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL schema introspection (type names only)"
+ },
+ "CVE-2025-54125": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 2 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "CVE-2025-62126": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
+ },
+ "CVE-2026-102878": {
+  "flags": [
+   "attack-shaped payload: filter bypass",
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "CORS check: payloads are Origin header values (foreign URLs, hence the //); only the Origin header is sent, as CLAUDE.md allows"
+ },
+ "CVE-2026-108123": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 4 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "CVE-2026-109991": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 6 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "CVE-2026-118168": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 10 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "CVE-2026-129131": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "POSTs an empty body to a stats endpoint with a CSRF token read from the page; read only"
+ },
+ "CVE-2026-27934": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 20 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "CVE-2026-33032": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "MCP initialize handshake only; the reply names the server and its version"
+ },
+ "CVE-2026-33669": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "SiYuan publish-service read API (readDir, getChildBlocks) answering without a login; application read"
+ },
+ "CVE-2026-33670": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "SiYuan publish-service readDir answering without a login; application read"
+ },
+ "CVE-2026-4106": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
+ },
+ "CVE-2026-61560": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "POST with no body to the MCP SSE endpoint; the error reply proves it is open, no tool is called"
+ },
+ "CVE-2026-61736": {
+  "flags": [
+   "attack-shaped payload: filter bypass",
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "CORS check: payloads are Origin header values (foreign URLs, hence the //); only the Origin header is sent, as CLAUDE.md allows"
+ },
+ "CVE-2026-6639": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
+ },
+ "CVE-2026-71427": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "WPGraphQL read query for posts; application read"
+ },
+ "CVE-2026-72788": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "SiYuan publish-service getConf with an empty body; application read"
+ },
+ "CVE-2026-8237": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "POSTs a message ID to Concrete CMS's message-detail view; read only"
+ },
+ "CVE-2026-82456": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "MCP initialize handshake only; the reply names the server and its version"
+ },
+ "CVE-2026-87842": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
+ },
+ "aem-misc-admin": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 9 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "apache-mod-negotiation-listing": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 5 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "apollo-server-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL schema introspection"
+ },
+ "azure-domain-tenant": {
+  "flags": [
+   "third-party host login.microsoftonline.com",
+   "third-party host login.microsoftonline.com:443"
+  ],
+  "reason": "OSINT: asks Microsoft's public endpoint which tenant owns the domain; nothing is sent to the target"
+ },
+ "besu-server-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "JSON-RPC web3_clientVersion: asks the node for its version"
+ },
+ "bitbucket-oauth-exposure": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 57 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "blockchain-rpc-debug-exposure": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "debug_traceTransaction with no parameters: the error shows the debug API is enabled; nothing is traced"
+ },
+ "caobox-cms-detect": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 4 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "chatgpt-web-unauth": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "POSTs {} to the session endpoint, which reports whether auth is required"
+ },
+ "cobbler-version": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "XML-RPC extended_version call: version only"
+ },
+ "codeigniter-env": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 12 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "compalex-panel-detect": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 5 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "cors-misconfig": {
+  "flags": [
+   "attack-shaped payload: filter bypass",
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "CORS check: payloads are Origin header values (foreign URLs, hence the //); only the Origin header is sent, as CLAUDE.md allows"
+ },
+ "csrf-guard-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "fetches CSRFGuard's JavaScript servlet with the token it hands out; read only"
+ },
+ "default-spx-key": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 11 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "deployment-ini": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 12 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "django-debug-exposure": {
+  "flags": [
+   "login/registration flow",
+   "method POST"
+  ],
+  "reason": "empty POST, no credentials: Django's CSRF error page shows whether debug mode is on"
+ },
+ "erigon-server-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "JSON-RPC web3_clientVersion: asks the node for its version"
+ },
+ "error-logs": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 29 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "exposed-pki-cert": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 10 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "flexmls-idx-detect": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "generic-env": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 21 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "geth-server-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "JSON-RPC web3_clientVersion: asks the node for its version"
+ },
+ "github-workflows-disclosure": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 27 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "gitlab-api-user-enum": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 100 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "graphql-alias-batching": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "one query of aliased __typename fields: checks batching support, reads no data"
+ },
+ "graphql-apiforwp-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-apollo-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-ariadne-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-array-batching": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "array of two __typename-only operations (the mutation selects only __typename, changing nothing)"
+ },
+ "graphql-detect": {
+  "flags": [
+   "method POST",
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "GraphQL introspection (queryType name) over a fixed list of common GraphQL paths"
+ },
+ "graphql-dianajl-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-field-suggestion": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL query with an unknown field; the suggestion error discloses schema names, no data"
+ },
+ "graphql-flutter-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-go-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-gqlgen-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-graphene-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-hasura-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-hypergraphql-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-java-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-juniper-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-php-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-ruby-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-sangria-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-strawberry-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-tartiflette-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "graphql-wpgraphql-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+ },
+ "http-etcd-unauthenticated-api-v3": {
+  "flags": [
+   "login/registration flow",
+   "method POST"
+  ],
+  "reason": "etcd /v3/auth/status: status only (is auth enabled)"
+ },
+ "jolokia-info-disclosure": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 10 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "kiwitcms-json-rpc": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "JSON-RPC User.filter Kiwi TCMS answers without a login; application read"
+ },
+ "laravel-debug-infoleak": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "empty POST to /: the method-not-allowed error page shows whether debug mode is on"
+ },
+ "laravel-env": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 22 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "manticore-unauth": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "SHOW STATUS: status only"
+ },
+ "mezzanine-cms-detect": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 6 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "microstrategy-detect": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 16 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "mysql-dump": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 21 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "nethermind-server-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "JSON-RPC web3_clientVersion: asks the node for its version"
+ },
+ "odoo-detection": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "Odoo version_info call: version only"
+ },
+ "openethereum-server": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "JSON-RPC web3_clientVersion: asks the node for its version"
+ },
+ "phpinfo-files": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 28 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "phpmyadmin-fpd": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 15 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "phpmyadmin-setup": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 17 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "phpmyadmin-unauth-access": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 6 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "pma-server-import": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 9 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "radicale-detect": {
+  "flags": [
+   "method PROPFIND"
+  ],
+  "reason": "PROPFIND Depth: 0 reads the root collection's properties; read-only WebDAV method"
+ },
+ "radicale-unauth-access": {
+  "flags": [
+   "method PROPFIND"
+  ],
+  "reason": "PROPFIND Depth: 0 reads the root collection's properties; read-only WebDAV method"
+ },
+ "roundcube-log-disclosure": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 16 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "routes-ini": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 15 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "salesforce-aura": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "POSTs {} to Aura endpoints; the framework's error reply identifies Salesforce"
+ },
+ "sap-getinstanceproperties-disclosure": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "SAPControl SOAP status call on an interface that answers without a login (which SAPControl methods are protected)"
+ },
+ "sap-getversion-info": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "SAPControl SOAP status call on an interface that answers without a login (GetVersionInfo)"
+ },
+ "server-private-keys": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 47 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "shellscripts": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 27 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "springboot-heapdump": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 12 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "sql-server-dump": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 22 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "swagger-api": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 64 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "telerik-dialoghandler-detect": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 17 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "traggo-server-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL version query"
+ },
+ "unauthenticated-glowroot": {
+  "flags": [
+   "credentials"
+  ],
+  "reason": "reads the anonymous user's role to see if anonymous access is admin: proves open access"
+ },
+ "vendure-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "GraphQL __typename query: identifies the API"
+ },
+ "vmware-detect": {
+  "flags": [
+   "method POST"
+  ],
+  "reason": "SOAP RetrieveServiceContent: version and product information"
+ },
+ "vtigercrm-exposed-directory": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 3 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-ad-inserter": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-add-to-any": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-admin-menu-editor": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-adminimize": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-advanced-custom-fields": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-akismet": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-all-404-redirect-to-homepage": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-all-in-one-seo-pack": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-all-in-one-wp-migration": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-all-in-one-wp-security-and-firewall": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-amp": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-antispam-bee": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-aryo-activity-log": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-astra-sites": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-astra-widgets": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-autoptimize": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-backuply": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-backwpup": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-better-search-replace": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-better-wp-security": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-black-studio-tinymce-widget": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-breadcrumb-navxt": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-breeze": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-broken-link-checker": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-burst-statistics": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-chaty": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-child-theme-configurator": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-classic-editor": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-classic-widgets": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-click-to-chat-for-whatsapp": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-cloudflare": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-cmb2": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-coblocks": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-code-snippets": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-coming-soon": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-complianz-gdpr": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-contact-form-7": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-contact-form-7-honeypot": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-contact-form-cfdb7": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-cookie-law-info": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-cookie-notice": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-copy-delete-posts": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-creame-whatsapp-me": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-creative-mail-by-constant-contact": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-custom-css-js": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-custom-fonts": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-custom-post-type-ui": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-db-exposure": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 12 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-debug-log": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 4 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-disable-comments": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-disable-gutenberg": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-duplicate-page": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-duplicate-post": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-duplicator": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-duracelltomi-google-tag-manager": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-easy-fancybox": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-easy-google-fonts": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-easy-table-of-contents": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-easy-wp-smtp": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-elementor": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-elementskit-lite": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-enable-media-replace": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-envato-elements": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-essential-addons-for-elementor-lite": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-ewww-image-optimizer": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-extendify": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-facebook-for-woocommerce": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-fast-indexing-api": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-favicon-by-realfavicongenerator": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-flamingo": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-fluent-smtp": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-fluentform": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-font-awesome": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-force-regenerate-thumbnails": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-formidable": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-forminator": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-ga-google-analytics": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-gdpr-cookie-compliance": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-give": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-google-analytics-dashboard-for-wp": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-google-analytics-for-wordpress": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-google-listings-and-ads": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-google-site-kit": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-google-sitemap-generator": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-gtranslate": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-gutenberg": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-happy-elementor-addons": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-header-and-footer-scripts": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-header-footer": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-header-footer-code-manager": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-header-footer-elementor": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-health-check": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-hello-dolly": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-host-webfonts-local": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-hostinger": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-hunk-companion": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-image-optimization": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-imagify": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-imsanity": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-inpost-for-woocommerce": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-insert-headers-and-footers": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-instagram-feed": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-intuitive-custom-post-order": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-iwp-client": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-jeg-elementor-kit": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-jetpack": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-jetpack-boost": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-kadence-blocks": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-kirki": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-leadin": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-limit-login-attempts": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-limit-login-attempts-reloaded": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-litespeed-cache": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-loco-translate": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-loginizer": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-loginpress": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-mailchimp-for-woocommerce": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-mailchimp-for-wp": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-mailpoet": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-maintenance": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-mainwp-child": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-malcare-security": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-megamenu": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-members": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-meta-box": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-metform": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-ml-slider": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-newsletter": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-nextend-facebook-connect": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-nextgen-gallery": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-ninja-forms": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-ocean-extra": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-official-facebook-pixel": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-one-click-demo-import": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-optinmonster": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-otter-blocks": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-password-protected": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-pdf-embedder": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-photo-gallery": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-php-compatibility-checker": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-pinterest-for-woocommerce": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-pixelyoursite": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-polylang": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-popup-builder": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-popup-maker": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-post-smtp": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-post-types-order": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-premium-addons-for-elementor": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-pretty-link": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-really-simple-captcha": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-really-simple-ssl": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-redirection": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-redux-framework": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-regenerate-thumbnails": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-royal-elementor-addons": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-safe-svg": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-seo-by-rank-math": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-sg-cachepress": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-sg-security": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-shortcodes-ultimate": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-shortpixel-image-optimiser": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-simple-custom-post-order": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-simple-history": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-simple-page-ordering": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-siteguard": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-siteorigin-panels": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-smart-slider-3": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-so-widgets-bundle": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-speedycache": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-ssl-insecure-content-fixer": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-sticky-header-effects-for-elementor": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-stops-core-theme-and-plugin-updates": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-sucuri-scanner": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-svg-support": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-table-of-contents-plus": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-tablepress": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-taxonomy-terms-order": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-templately": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-the-events-calendar": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-themeisle-companion": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-tinymce-advanced": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-translatepress-multilingual": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-ultimate-addons-for-gutenberg": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-under-construction-page": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-unyson": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-updraftplus": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-use-any-font": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-user-role-editor": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-userfeedback-lite": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-velvet-blues-update-urls": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-w3-total-cache": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-webp-converter-for-media": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-webp-express": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-widget-importer-exporter": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woo-cart-abandonment-recovery": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woo-checkout-field-editor-pro": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woo-inpost": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woo-variation-swatches": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woocommerce": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woocommerce-gateway-paypal-express-checkout": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woocommerce-gateway-stripe": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woocommerce-legacy-rest-api": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woocommerce-payments": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woocommerce-paypal-payments": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woocommerce-pdf-invoices-packing-slips": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woocommerce-services": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-woosidebars": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wordfence": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wordpress-importer": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wordpress-seo": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-worker": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-crontrol": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-fastest-cache": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-file-manager": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-google-maps": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-mail-logging": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-mail-smtp": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-maintenance-mode": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-migrate-db": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-multibyte-patch": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-optimize": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-pagenavi": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-reset": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-reviews-plugin-for-google": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-rollback": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-seopress": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-sitemap-page": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-smushit": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-statistics": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-super-cache": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wp-user-avatar": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wpcf7-recaptcha": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wpcf7-redirect": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wpforms-lite": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wps-hide-login": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-wpvivid-backuprestore": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-yith-woocommerce-compare": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wordpress-yith-woocommerce-wishlist": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "xampp-phpinfo-detect": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 2 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "zend-config-file": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 13 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "zip-backup-files": {
+  "flags": [
+   "payloads/fuzzing/attack"
+  ],
+  "reason": "payloads are 74 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ }
+}
