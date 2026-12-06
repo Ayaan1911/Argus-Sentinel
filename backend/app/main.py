@@ -10,9 +10,9 @@ from sqlalchemy import text
 from redis.asyncio import Redis
 
 from app.config import settings
-from app.database import init_db, get_db
+from app.database import get_db
 from app.dependencies.auth import verify_api_key
-from app.rate_limit import limiter
+from app.rate_limit import default_rate_limit, limiter
 from app.tasks import celery_app
 
 from app.routers import scans, findings, intelligence
@@ -23,12 +23,21 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await init_db()
+    # Fail before serving anything. The schema comes from Alembic only (start.sh
+    # and the demo command run `alembic upgrade head` first; audit DI-5).
+    settings.require_real_api_key()
     # Initialize intelligence loader cache
     get_intelligence_loader()
     yield
 
 _docs = settings.api_docs_enabled
+
+# Responses are JSON: nothing in them should be sniffed, framed or leak a referrer.
+API_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+}
 
 app = FastAPI(
     title="Argus Sentinel API",
@@ -56,6 +65,10 @@ app.add_middleware(
 async def request_logging_middleware(request: Request, call_next):
     start_time = time.time()
     response = await call_next(request)
+    for name, value in API_SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if not _docs:  # the docs pages load scripts from a CDN; JSON needs no resources at all
+        response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
     process_time_ms = (time.time() - start_time) * 1000
     logger.info(
         f"{request.method} {request.url.path} "
@@ -90,51 +103,35 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 app.include_router(
     scans.router, prefix="/api/v1/scans", tags=["scans"],
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[Depends(default_rate_limit), Depends(verify_api_key)],
 )
 app.include_router(
     findings.router, prefix="/api/v1/findings", tags=["findings"],
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[Depends(default_rate_limit), Depends(verify_api_key)],
 )
 app.include_router(
     intelligence.router, prefix="/api/v1/intelligence", tags=["intelligence"],
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[Depends(default_rate_limit), Depends(verify_api_key)],
 )
 
-@app.get("/health")
+@app.get("/health", dependencies=[Depends(default_rate_limit)])
 async def health_check():
-    # Check DB
-    db_status = "disconnected"
+    # Public and unauthenticated (Caddy routes it in the demo), so it says only
+    # whether the dependencies answer: no versions, counts or component names
+    # (audit AS-12).
+    healthy = True
     try:
         from app.database import AsyncSessionLocal
         async with AsyncSessionLocal() as session:
             await session.execute(text("SELECT 1"))
-        db_status = "connected"
     except Exception as e:
-        logger.error(f"DB health check failed: {e}")
-
-    # Check Redis
-    redis_status = "disconnected"
+        healthy = False
+        logger.error("DB health check failed: %s", type(e).__name__)
     try:
         r = Redis.from_url(settings.REDIS_URL)
         await r.ping()
-        redis_status = "connected"
         await r.close()
     except Exception as e:
-        logger.error(f"Redis health check failed: {e}")
-
-    # Intelligence info
-    loader = get_intelligence_loader()
-    
-    return {
-        "status": "ok",
-        "service": "Argus Sentinel",
-        "version": "1.0.0",
-        "database": db_status,
-        "redis": redis_status,
-        "intelligence_library": {
-            "services": len(loader.data.get("services", {})),
-            "technologies": len(loader.data.get("technologies", {})),
-            "vulnerabilities": len(loader.data.get("vulnerabilities", {}))
-        }
-    }
+        healthy = False
+        logger.error("Redis health check failed: %s", type(e).__name__)
+    return {"status": "ok" if healthy else "degraded"}

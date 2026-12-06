@@ -48,7 +48,8 @@ def test_run_subprocess_nonzero_exit():
     code = "import sys; print('boom', file=sys.stderr); sys.exit(1)"
     _, _, status = asyncio.run(run_subprocess(_py(code)))
     assert status["status"] == "failed"
-    assert "boom" in status["detail"]
+    # stderr is for the log, not for the detail the API serves (error-leak review)
+    assert status["detail"] == "exit code 1"
 
 
 def test_run_subprocess_exec_not_permitted_is_a_failed_stage(monkeypatch):
@@ -179,7 +180,7 @@ def test_nmap_argv():
     assert isinstance(captured["command"], list)
     assert captured["command"] == [
         "/usr/local/bin/nmap", "-sV", "--script=default,ssh-auth-methods,banner,redis-info",
-        "-T4", "--open", "-oX", "-", "example.com", "sub.example.com",
+        "-T4", "--open", "-oX", "-", "--", "example.com", "sub.example.com",
     ]
 
 

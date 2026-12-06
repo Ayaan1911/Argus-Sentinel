@@ -150,7 +150,7 @@ class FindingProcessor:
             kb_entry = {}
 
         reasoning_res = reasoning_engine.calculate_risk(f_type, raw_data, kb_entry)
-        confidence_res = confidence_engine.calculate_confidence(source, raw_data, kb_entry)
+        confidence_res = confidence_engine.calculate_confidence(source, raw_data, kb_entry or None)
 
         risk_level = reasoning_res.risk_level
 

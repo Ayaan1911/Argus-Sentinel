@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload, noload
 from sqlalchemy import func
+import uuid
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timedelta, timezone, time
 
@@ -237,7 +238,7 @@ async def get_scan_history_for_target(
 
 
 @router.get("/{scan_id}", response_model=ScanRead)
-async def get_scan(scan_id: str, db: AsyncSession = Depends(get_db)):
+async def get_scan(scan_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     stmt = _visible(select(Scan).options(selectinload(Scan.findings)).where(Scan.id == scan_id))
     result = await db.execute(stmt)
     scan = result.scalar_one_or_none()
@@ -246,7 +247,7 @@ async def get_scan(scan_id: str, db: AsyncSession = Depends(get_db)):
     return scan
 
 @router.get("/{scan_id}/status")
-async def get_scan_status(scan_id: str, db: AsyncSession = Depends(get_db)):
+async def get_scan_status(scan_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     # Deliberately lightweight: no findings are loaded, just a count, so this
     # is cheap enough to poll every few seconds for the life of a scan.
     stmt = _visible(select(Scan).where(Scan.id == scan_id))
@@ -270,8 +271,8 @@ async def get_scan_status(scan_id: str, db: AsyncSession = Depends(get_db)):
 
 @router.get("/{scan_id}/diff")
 async def get_scan_diff(
-    scan_id: str,
-    compare_to: Optional[str] = Query(None),
+    scan_id: uuid.UUID,
+    compare_to: Optional[uuid.UUID] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
     stmt = _visible(select(Scan).where(Scan.id == scan_id))
@@ -342,7 +343,7 @@ async def get_scan_diff(
 
 
 @router.delete("/{scan_id}")
-async def delete_scan(scan_id: str, db: AsyncSession = Depends(get_db)):
+async def delete_scan(scan_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     if settings.DEMO_MODE:
         raise HTTPException(status_code=403, detail="Deletion is disabled in demo mode")
     stmt = select(Scan).options(noload(Scan.findings)).where(Scan.id == scan_id)

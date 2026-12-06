@@ -1,6 +1,9 @@
 import logging
 import xml.etree.ElementTree as ET
 
+from defusedxml import DefusedXmlException
+from defusedxml.ElementTree import fromstring as parse_xml
+
 from app.intelligence.loader import get_intelligence_loader
 from app.scanners.utils import is_internal_ip, is_outdated, normalize_target, run_subprocess
 
@@ -75,7 +78,7 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
     logger.info(f"Starting nmap scan for {len(hostnames)} target(s)")
     command = [
         "/usr/local/bin/nmap", "-sV", "--script=default,ssh-auth-methods,banner,redis-info",
-        "-T4", "--open", "-oX", "-", *hostnames,
+        "-T4", "--open", "-oX", "-", "--", *hostnames,
     ]
     findings = []
 
@@ -88,7 +91,7 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
         return findings, status
 
     try:
-        root = ET.fromstring(stdout)
+        root = parse_xml(stdout)
         for host_el in root.findall('host'):
             addr_el = host_el.find('address')
             host_ip = addr_el.get('addr') if addr_el is not None else None
@@ -136,12 +139,12 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
                     "title": f"Port {portid}/{protocol}: {service}",
                     "raw_data": raw_data,
                 })
-    except ET.ParseError as e:
-        logger.warning(f"Failed to parse Nmap XML: {e}")
-        return findings, {"status": "failed", "detail": f"failed to parse XML output: {e}"}
+    except (ET.ParseError, DefusedXmlException) as e:
+        logger.warning(f"Failed to parse Nmap XML: {type(e).__name__}")
+        return findings, {"status": "failed", "detail": "failed to parse XML output"}
 
     logger.info(f"nmap found {len(findings)} results")
     if not findings:
-        logger.warning(f"nmap returned 0 results. stdout: {stdout[:200]}")
+        logger.warning(f"nmap returned 0 results ({len(stdout)} bytes of output)")
 
     return findings, status

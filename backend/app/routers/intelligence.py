@@ -3,6 +3,8 @@ from typing import List, Dict, Any
 
 from app.intelligence.loader import get_intelligence_loader
 
+_TYPE_LABEL = {"services": "service", "technologies": "technology", "vulnerabilities": "vulnerability"}
+
 router = APIRouter()
 
 @router.get("/services")
@@ -55,7 +57,7 @@ async def search_intelligence(q: str = Query(..., min_length=1)):
         for name, data in items.items():
             if query in name.lower() or query in str(data.get("description", "")).lower() or query in str(data.get("service", "")).lower() or query in str(data.get("technology", "")).lower() or query in str(data.get("vulnerability_class", "")).lower():
                 results.append({
-                    "type": category.rstrip("ies").rstrip("s") if category != "technologies" else "technology",
+                    "type": _TYPE_LABEL[category],
                     "entry": data
                 })
     return results

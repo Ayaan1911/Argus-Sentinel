@@ -1,11 +1,16 @@
 import asyncio
 import ipaddress
+import logging
+import os
 import re
 import socket
 import urllib.parse
 
+logger = logging.getLogger(__name__)
+
+
 def strip_ansi(text: str) -> str:
-    ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\\[[0-?]*[ -/]*[@-~])')
+    ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
     return ansi_escape.sub('', text)
 
 
@@ -80,6 +85,17 @@ def parse_ip_literal(host: str):
     return None
 
 
+# One DNS label: letters, digits, hyphen and underscore, 1-63 characters, no
+# leading or trailing hyphen. A name that starts with "-" would reach a
+# scanner's argv as an option (audit AS-7); libc's resolver happens to refuse
+# those names today, so this makes the guarantee ours instead of the libc's.
+_LABEL = re.compile(r"(?!-)[A-Za-z0-9_-]{1,63}(?<!-)")
+
+
+def is_valid_hostname(host: str) -> bool:
+    return 0 < len(host) <= 253 and all(_LABEL.fullmatch(label) for label in host.split("."))
+
+
 def blocked_address(host: str) -> str | None:
     """The first blocked address `host` is, or resolves to; None if every one
     is public. Resolves all A and AAAA records through the system resolver and
@@ -91,6 +107,8 @@ def blocked_address(host: str) -> str | None:
     if ip is not None:
         addresses = [str(ip)]
     else:
+        if not is_valid_hostname(host):
+            raise TargetRejected(f"'{host}' is not a valid hostname", "invalid")
         try:
             addresses = list(dict.fromkeys(i[4][0] for i in socket.getaddrinfo(host, None)))
         except (socket.gaierror, UnicodeError) as e:
@@ -153,12 +171,12 @@ async def run_subprocess(command: list[str], timeout: int = 300, input_bytes: by
             stderr=asyncio.subprocess.PIPE,
         )
     except FileNotFoundError:
-        return "", "", {"status": "no_binary", "detail": f"{command[0]} not found"}
+        return "", "", {"status": "no_binary", "detail": f"{os.path.basename(command[0])} not found"}
     except PermissionError:
         # e.g. nmap carries a CAP_NET_RAW file capability the container was not
         # given (docker-compose.yml cap_add), so the kernel refuses to exec it.
         return "", "", {"status": "failed",
-                        "detail": f"{command[0]}: not permitted to run (missing container capability?)"}
+                        "detail": f"{os.path.basename(command[0])}: not permitted to run (missing container capability?)"}
 
     out, err = [], []
     readers = asyncio.gather(_drain(proc.stdout, out), _drain(proc.stderr, err))
@@ -195,7 +213,10 @@ async def run_subprocess(command: list[str], timeout: int = 300, input_bytes: by
         return stdout, stderr, {"status": "timeout", "detail": f"exceeded {timeout}s"}
 
     if proc.returncode != 0:
-        detail = stderr.strip()[:500] or f"exit code {proc.returncode}"
-        return stdout, stderr, {"status": "failed", "detail": detail}
+        # The tool's own stderr can hold paths and fragments of what it read
+        # from the target. It goes to the log, trimmed; the stage detail the API
+        # serves says only that it failed.
+        logger.warning("%s exited with code %s: %s", os.path.basename(command[0]), proc.returncode, stderr.strip()[:300])
+        return stdout, stderr, {"status": "failed", "detail": f"exit code {proc.returncode}"}
 
     return stdout, stderr, {"status": "success", "detail": None}

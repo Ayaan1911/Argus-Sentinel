@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import NullPool
 
-os.environ.setdefault("API_KEY", "test-api-key")
+os.environ.setdefault("API_KEY", "test-api-key-0123456789abcdef0123456789abcdef")
 os.environ.setdefault("ENVIRONMENT", "development")
 os.environ.setdefault("ALLOWED_ORIGINS", "http://localhost:5173")
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")

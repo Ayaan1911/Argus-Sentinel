@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func, case
+import uuid
 from typing import List, Optional
 
 from app.database import get_db
@@ -21,7 +22,7 @@ def _get_risk_level(score: float) -> str:
 
 @router.get("/scan/{scan_id}", response_model=List[FindingRead])
 async def get_scan_findings(
-    scan_id: str,
+    scan_id: uuid.UUID,
     severity: Optional[str] = None,
     type: Optional[str] = None,
     min_risk: Optional[float] = None,
@@ -47,7 +48,7 @@ async def get_scan_findings(
     return findings
 
 @router.get("/{finding_id}", response_model=FindingRead)
-async def get_finding(finding_id: str, db: AsyncSession = Depends(get_db)):
+async def get_finding(finding_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     stmt = select(Finding).where(Finding.id == finding_id)
     if settings.DEMO_MODE:
         stmt = stmt.join(Scan).where(Scan.is_demo.is_(True))
@@ -58,7 +59,7 @@ async def get_finding(finding_id: str, db: AsyncSession = Depends(get_db)):
     return finding
 
 @router.get("/scan/{scan_id}/summary")
-async def get_scan_summary(scan_id: str, db: AsyncSession = Depends(get_db)):
+async def get_scan_summary(scan_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     # Query scan separately
     stmt_scan = select(Scan).where(Scan.id == scan_id)
     if settings.DEMO_MODE:

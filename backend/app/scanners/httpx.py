@@ -129,6 +129,6 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
 
     logger.info(f"httpx found {len(findings)} results")
     if not findings:
-        logger.warning(f"httpx returned 0 results. stdout: {stdout[:200]}")
+        logger.warning(f"httpx returned 0 results ({len(stdout)} bytes of output)")
 
     return findings, status

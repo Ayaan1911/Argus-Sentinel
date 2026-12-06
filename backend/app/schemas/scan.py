@@ -1,5 +1,5 @@
 from pydantic import BaseModel, UUID4, field_validator
-from typing import Optional, List, Dict, Any
+from typing import Any, Dict, List, Literal, Optional
 from datetime import datetime
 from .finding import FindingRead
 from app.config import settings
@@ -60,6 +60,10 @@ class ScanBase(BaseModel):
     audience: str = "student"
 
 class ScanCreate(ScanBase):
+    # Input only: scans stored before this check may hold any string, and
+    # ScanRead must keep reading them (AS-14).
+    audience: Literal["student", "developer", "bug_bounty_hunter", "pentester", "security_team"] = "student"
+
     # Input only. ScanRead must not run this: it is a live DNS lookup, so an
     # expired domain or a target that has since become internal made every
     # stored scan of it return 500 (audit AS-8).

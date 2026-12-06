@@ -1,8 +1,15 @@
 from pydantic_settings import BaseSettings
 
+PLACEHOLDER_API_KEYS = {"", "change-me-in-production", "generate-a-long-random-value-here"}
+MIN_API_KEY_LENGTH = 32
+
+
 class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@db:5432/argus"
     REDIS_URL: str = "redis://redis:6379/0"
+    # Not read by any code today (sessions and signing do not exist). Kept so
+    # existing .env files, which setup.sh fills in, keep loading; remove both
+    # together if nothing starts using it (audit DI-6).
     SECRET_KEY: str = "change-me-in-production"
     ENVIRONMENT: str = "development"
     API_KEY: str = "change-me-in-production"
@@ -26,6 +33,17 @@ class Settings(BaseSettings):
         never in demo mode, whatever API_DOCS_ENABLED says."""
         return (not self.DEMO_MODE
                 and self.API_DOCS_ENABLED.strip().lower() in {"1", "true", "yes", "on"})
+
+    def require_real_api_key(self) -> None:
+        """Refuse to run with a placeholder or short key (audit AS-6). The demo
+        needs no key, so it is exempt."""
+        if self.DEMO_MODE:
+            return
+        if self.API_KEY in PLACEHOLDER_API_KEYS or len(self.API_KEY) < MIN_API_KEY_LENGTH:
+            raise RuntimeError(
+                f"API_KEY is a placeholder or shorter than {MIN_API_KEY_LENGTH} characters. "
+                "Set a random value in .env, e.g. `openssl rand -hex 32` (scripts/setup.sh does this)."
+            )
 
     class Config:
         env_file = ".env"

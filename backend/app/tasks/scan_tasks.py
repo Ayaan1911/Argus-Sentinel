@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 # Setup sync database for celery
 sync_url = settings.DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
-engine = create_engine(sync_url)
+engine = create_engine(sync_url, hide_parameters=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 celery_app = Celery("argus", broker=settings.REDIS_URL, backend=settings.REDIS_URL)
@@ -262,8 +262,8 @@ def run_scan(scan_id: str, target: str, audience: str):
         db.commit()
         logger.info("Scan %s finished with status %s", scan_id, scan.status)
 
-    except Exception as e:
-        logger.exception(f"Scan {scan_id} failed: {e}")
+    except Exception:
+        logger.exception("Scan %s failed", scan_id)
         db.rollback()
         scan = db.query(Scan).filter(Scan.id == scan_id).first()
         if scan:

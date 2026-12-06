@@ -503,7 +503,7 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
 
     logger.info(f"nuclei found {len(findings)} results")
     if not findings:
-        logger.warning(f"nuclei returned 0 results. stdout snippet: {stdout[:500]!r}")
+        logger.warning(f"nuclei returned 0 results ({len(stdout)} bytes of output)")
 
     early = _early_exit_status(_final_stats(stderr), len(findings))
     if early:

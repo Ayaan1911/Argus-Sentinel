@@ -1,4 +1,5 @@
-from fastapi import Request
+from fastapi import HTTPException, Request
+from limits import parse
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
@@ -14,4 +15,23 @@ def rate_limit_key(request: Request) -> str:
     return api_key if api_key else get_remote_address(request)
 
 
+def _default_limit() -> str:
+    """Applies to every route that has no limit of its own (audit AS-10): far
+    above what the UI does (the scan page polls about 20 times a minute), low
+    enough to stop a loop over the list endpoints. Self-hosted users share one
+    bucket (the key), so its ceiling is higher than the demo's per-address one."""
+    return "300/minute" if settings.DEMO_MODE else "1200/minute"
+
+
 limiter = Limiter(key_func=rate_limit_key)
+
+
+async def default_rate_limit(request: Request) -> None:
+    """Router dependency that applies _default_limit() to every request. (slowapi's
+    own default_limits and middleware find no handler for routes added with
+    include_router and silently skip them, so this uses the limiter's storage
+    directly.) Routes with a decorator of their own keep it as well."""
+    if not limiter.enabled:
+        return
+    if not limiter.limiter.hit(parse(_default_limit()), "default", rate_limit_key(request)):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded", headers={"Retry-After": "60"})
