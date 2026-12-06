@@ -5,59 +5,11 @@
   ],
   "reason": "POSTs a read-only get-configuration request to the Horizon broker; normal-form read of the exposed document"
  },
- "CVE-2020-26413": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "GraphQL query GitLab answers without a login (user list); a read of an application API in its normal form"
- },
- "CVE-2021-37305": {
-  "flags": [
-   "credentials"
-  ],
-  "reason": "GET of a user lookup with username=admin as the lookup key; not a login"
- },
- "CVE-2023-41735": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "POST to the plugin's export endpoint; returns the export, changes nothing"
- },
- "CVE-2023-5561": {
-  "flags": [
-   "payloads/fuzzing/attack"
-  ],
-  "reason": "payloads are 2 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
- },
- "CVE-2023-6214": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
- },
- "CVE-2024-0235": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
- },
- "CVE-2024-0593": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
- },
  "CVE-2024-13609": {
   "flags": [
    "payloads/fuzzing/attack"
   ],
   "reason": "payloads are 6 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
- },
- "CVE-2024-1380": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "WordPress POST asking Relevanssi for its query-log export; read only"
  },
  "CVE-2024-48455": {
   "flags": [
@@ -66,18 +18,6 @@
   "reason": "POSTs the router's own read call (skk_get) that answers without a login"
  },
  "CVE-2024-56512": {
-  "flags": [
-   "payloads/fuzzing/attack"
-  ],
-  "reason": "payloads are 2 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
- },
- "CVE-2024-6455": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
- },
- "CVE-2025-12536": {
   "flags": [
    "payloads/fuzzing/attack"
   ],
@@ -101,17 +41,11 @@
   ],
   "reason": "GraphQL schema introspection (type names only)"
  },
- "CVE-2025-54125": {
-  "flags": [
-   "payloads/fuzzing/attack"
-  ],
-  "reason": "payloads are 2 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
- },
  "CVE-2025-62126": {
   "flags": [
    "method POST"
   ],
-  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
+  "reason": "WordPress AJAX action that downloads the plugin's generated Varnish config; a config file, not stored records"
  },
  "CVE-2026-102878": {
   "flags": [
@@ -120,59 +54,17 @@
   ],
   "reason": "CORS check: payloads are Origin header values (foreign URLs, hence the //); only the Origin header is sent, as CLAUDE.md allows"
  },
- "CVE-2026-108123": {
-  "flags": [
-   "payloads/fuzzing/attack"
-  ],
-  "reason": "payloads are 4 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
- },
- "CVE-2026-109991": {
-  "flags": [
-   "payloads/fuzzing/attack"
-  ],
-  "reason": "payloads are 6 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
- },
- "CVE-2026-118168": {
-  "flags": [
-   "payloads/fuzzing/attack"
-  ],
-  "reason": "payloads are 10 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
- },
  "CVE-2026-129131": {
   "flags": [
    "method POST"
   ],
   "reason": "POSTs an empty body to a stats endpoint with a CSRF token read from the page; read only"
  },
- "CVE-2026-27934": {
-  "flags": [
-   "payloads/fuzzing/attack"
-  ],
-  "reason": "payloads are 20 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
- },
  "CVE-2026-33032": {
   "flags": [
    "method POST"
   ],
   "reason": "MCP initialize handshake only; the reply names the server and its version"
- },
- "CVE-2026-33669": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "SiYuan publish-service read API (readDir, getChildBlocks) answering without a login; application read"
- },
- "CVE-2026-33670": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "SiYuan publish-service readDir answering without a login; application read"
- },
- "CVE-2026-4106": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
  },
  "CVE-2026-61560": {
   "flags": [
@@ -187,41 +79,11 @@
   ],
   "reason": "CORS check: payloads are Origin header values (foreign URLs, hence the //); only the Origin header is sent, as CLAUDE.md allows"
  },
- "CVE-2026-6639": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
- },
- "CVE-2026-71427": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "WPGraphQL read query for posts; application read"
- },
- "CVE-2026-72788": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "SiYuan publish-service getConf with an empty body; application read"
- },
- "CVE-2026-8237": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "POSTs a message ID to Concrete CMS's message-detail view; read only"
- },
  "CVE-2026-82456": {
   "flags": [
    "method POST"
   ],
   "reason": "MCP initialize handshake only; the reply names the server and its version"
- },
- "CVE-2026-87842": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "WordPress admin-ajax read: POSTs an action name and gets data back; changes nothing"
  },
  "aem-misc-admin": {
   "flags": [
@@ -309,12 +171,6 @@
   ],
   "reason": "fetches CSRFGuard's JavaScript servlet with the token it hands out; read only"
  },
- "default-spx-key": {
-  "flags": [
-   "payloads/fuzzing/attack"
-  ],
-  "reason": "payloads are 11 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
- },
  "deployment-ini": {
   "flags": [
    "payloads/fuzzing/attack"
@@ -369,12 +225,6 @@
    "payloads/fuzzing/attack"
   ],
   "reason": "payloads are 27 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
- },
- "gitlab-api-user-enum": {
-  "flags": [
-   "payloads/fuzzing/attack"
-  ],
-  "reason": "payloads are 100 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
  },
  "graphql-alias-batching": {
   "flags": [
@@ -521,12 +371,6 @@
    "payloads/fuzzing/attack"
   ],
   "reason": "payloads are 10 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
- },
- "kiwitcms-json-rpc": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "JSON-RPC User.filter Kiwi TCMS answers without a login; application read"
  },
  "laravel-debug-infoleak": {
   "flags": [

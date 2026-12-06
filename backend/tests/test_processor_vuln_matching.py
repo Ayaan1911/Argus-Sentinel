@@ -265,14 +265,26 @@ def test_port_finding_uses_nmap_name_and_falls_back_to_generic_port():
 
 
 def test_port_finding_matches_nmap_product_exactly(monkeypatch):
-    # No entry lists a product yet (real -sV of current MinIO and Elasticsearch
-    # 8 reports neither product, 2026-12-06), so give one a real nmap product
-    # string; nmap reports that service as "http".
-    es = dict(processor.loader.get_service("elasticsearch"), nmap_product_names=["Elasticsearch REST API"])
-    monkeypatch.setitem(processor.loader.data["services"], "elasticsearch", es)
+    # No entry lists a product yet (real -sV of current MinIO and of
+    # Elasticsearch 7.17 and 8.17 reports neither product, 2026-12-06), so a
+    # stand-in entry gets a real nmap product string; nmap reports that
+    # service as "http".
+    es = {"description": "stand-in", "nmap_product_names": ["Elasticsearch REST API"]}
+    monkeypatch.setitem(processor.loader.data["services"], "stand_in", es)
     http = processor.loader.get_service("http")
     for product, want in (("Elasticsearch REST API", es), ("elasticsearch  rest API", es),
                           ("Elasticsearch", http), ("Elasticsearch REST API proxy", http)):  # no substrings
         out = processor.process({"type": "port", "title": "Port 9200/tcp: http", "source": "nmap",
                                  "raw_data": {"service": "http", "product": product}}, "scan", "developer")
         assert out["technical_impact"] == want["description"], product
+
+
+def test_minio_console_matches_httpx_server_or_title_exactly():
+    # httpx 1.13.0 on MinIO RELEASE.2026-11-23 port 9001: webserver and title
+    # are both "MinIO Console"; port 9000 (the S3 API) reports neither.
+    for raw in ({"webserver": "MinIO Console", "title": ""}, {"title": "minio   CONSOLE"}):
+        result = processor.process({"type": "technology", "source": "httpx", "title": "Live Host",
+                                    "raw_data": raw}, "s", "student")
+        assert result["technical_impact"].startswith("The MinIO Console is the administrative"), raw
+    for near in ("MinIO Console Login", "MinIO", "Console"):
+        assert processor.loader.get_technology(near) is None, near

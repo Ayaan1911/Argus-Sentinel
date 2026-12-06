@@ -17,6 +17,24 @@ def _distinctive_tags(vulns: dict) -> set[str]:
     return {t for t, n in counts.items() if n == 1} - set(SELECT_TAGS.split(","))
 
 
+# What a stored finding keeps of a Nuclei match: proof that something is
+# exposed, never what was exposed. The request, response, extracted values and
+# curl command can hold the very secret a template found (a .env body, a key),
+# so they are dropped before saving. Scoring needs only "info" and
+# "template-id"; the rest locates the match.
+NUCLEI_KEEP = ("template-id", "info", "matched-at", "matcher-name", "timestamp",
+               "type", "host", "ip", "port", "scheme", "url")
+
+
+def stored_raw_data(finding_type: str, raw_data: dict) -> dict:
+    """raw_data as it may be saved and returned by the API. nmap's script
+    output (fingerprint-strings holds raw service responses) is dropped too:
+    the signals scoring uses are parsed from it at scan time (nmap.py)."""
+    if finding_type == "vulnerability":
+        return {k: raw_data[k] for k in NUCLEI_KEEP if k in raw_data}
+    return {k: v for k, v in raw_data.items() if k != "scripts"}
+
+
 class FindingProcessor:
     def __init__(self):
         self.loader = get_intelligence_loader()
@@ -92,7 +110,7 @@ class FindingProcessor:
 
         kb_entry = None
         if f_type in ["port", "service"]:
-            # nmap's product first (MinIO and Elasticsearch's REST API are
+            # nmap's product first (a product such as an HTTP API is
             # reported as service "http"), then its service name, e.g.
             # "domain" -> services/dns.json
             kb_entry = (self.loader.match_nmap_product(raw_data.get("product", ""))
@@ -111,8 +129,11 @@ class FindingProcessor:
                 kb_entry = self.loader.get_technology(tech_name)
                 if kb_entry:
                     break
+            # Then httpx's Server header and page title, matched exactly
+            # (e.g. MinIO's console reports "MinIO Console" in both).
             if kb_entry is None:
-                kb_entry = self.loader.get_technology(raw_data.get("title", ""))
+                kb_entry = (self.loader.get_technology(raw_data.get("webserver", ""))
+                            or self.loader.get_technology(raw_data.get("title", "")))
             # Fallback: unmatched tech findings (e.g. Live Host) get generic live_host guidance
             if kb_entry is None:
                 kb_entry = self.loader.get_technology("live_host")
@@ -149,7 +170,7 @@ class FindingProcessor:
             "scan_id": scan_id,
             "type": f_type,
             "title": title,
-            "raw_data": raw_data,
+            "raw_data": stored_raw_data(f_type, raw_data),
             "severity": risk_level,
             "confidence": confidence_res.final_confidence,
             "risk_score": reasoning_res.total_score,

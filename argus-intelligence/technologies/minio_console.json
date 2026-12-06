@@ -1,0 +1,54 @@
+{
+  "service": "MinIO Console",
+  "port": 9001,
+  "protocol": "TCP",
+  "purpose": "Web management console for MinIO, a self-hosted S3-compatible object store: browse and download buckets, manage users, access keys and policies, and change server configuration.",
+  "risk_level": "High",
+  "description": "The MinIO Console is the administrative web interface of a MinIO object store, and it answered at this address. Whoever logs in to it can read, overwrite and delete every bucket the account can reach, create access keys, and for an admin account change users, policies and server settings. Its only protection is the login form: an instance that still uses the default minioadmin credentials, or a weak or leaked password, is fully open to anyone who can reach this page. A management console has no reason to be reachable from untrusted networks.",
+  "common_risks": [
+    "management console reachable from the internet or other untrusted networks",
+    "default minioadmin/minioadmin root credentials never changed",
+    "password guessing against the login form, which has no built-in lockout"
+  ],
+  "misconfigurations": [
+    "console port (9001 by default) published alongside the S3 API instead of kept internal",
+    "root credentials used for day-to-day administration instead of scoped users",
+    "no reverse proxy, VPN or SSO in front of the console"
+  ],
+  "attack_patterns": [
+    "Log in with default or guessed credentials and browse or download every bucket",
+    "Create new access keys from the console to keep access after a password change",
+    "Change bucket policies to public read or write"
+  ],
+  "real_world_incidents": [
+    "Self-hosted MinIO instances with default or leaked credentials are a recurring source of data exposure, comparable in impact to misconfigured public S3 buckets."
+  ],
+  "recommended_actions": [
+    "Take the console off untrusted networks: bind it to an internal interface or put it behind a VPN or an authenticating reverse proxy.",
+    "Make sure the root credentials are not minioadmin/minioadmin and are long and random; use scoped users for daily work.",
+    "Enable SSO (OpenID Connect or LDAP) for console logins where possible.",
+    "Review access keys and bucket policies for anything created without a known owner."
+  ],
+  "audience_guidance": {
+    "student": "This is the admin page of a self-hosted file storage server, like a control panel for a private Amazon S3. Anyone who can open the page only needs a password to control every file stored there, so the page itself should not be visible to the whole internet.",
+    "developer": "Don't publish MinIO's console port with the API. Keep it on an internal network or behind a VPN or authenticating proxy, and replace the default root credentials before first start.",
+    "bug_bounty_hunter": "An exposed MinIO Console is worth reporting as an exposed management interface. Check the program's rules before any login attempt; the exposure alone is the finding here.",
+    "pentester": "Within scope, confirm whether the default root credentials still work and whether the console is reachable from outside the management network; document what an authenticated user could reach.",
+    "security_team": "Inventory every MinIO deployment and confirm its console is not reachable from untrusted networks, with rotated root credentials and SSO where available."
+  },
+  "correlation_rules": {
+    "amplifies": ["internet_facing", "admin_panel_exposed"],
+    "requires": [],
+    "mitigates": ["firewall_restricted"]
+  },
+  "learning_resources": [
+    "https://min.io/docs/minio/linux/administration/minio-console.html",
+    "https://min.io/docs/minio/linux/administration/identity-access-management.html"
+  ],
+  "related_findings": ["exposed_admin_panel", "default_credentials"],
+  "mitre_attack": ["T1530", "T1078"],
+  "risk_weight": 8,
+  "version": "1.0",
+  "last_updated": "2026-12-06",
+  "reviewed_by": "argus-team"
+}

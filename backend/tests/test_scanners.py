@@ -341,9 +341,13 @@ def test_nuclei_excludes_attack_shaped_template_ids():
             "apache-server-status-localhost", "CVE-2023-4966", "unauth-psql",
             "nacos-create-user", "github-personal-access", "waf-detect",
             # read what a service stores (database names, logs, camera images)
-            "greptimedb-unauth", "mongodb-unauth", "brickcom-camera-unauth-snapshot"} <= excluded
-    # status/version probes of open services stay: they only prove open access
-    assert not {"exposed-redis", "memcached-stats", "manticore-unauth", "exposed-dockerd"} & excluded
+            "greptimedb-unauth", "mongodb-unauth", "brickcom-camera-unauth-snapshot",
+            # query a web application's data store for records
+            "CVE-2020-26413", "CVE-2026-115574", "CVE-2026-33669", "kiwitcms-json-rpc"} <= excluded
+    # status/version probes of open services stay: they only prove open access;
+    # so do fixed resources a web app publishes at a URL
+    assert not {"exposed-redis", "memcached-stats", "manticore-unauth", "exposed-dockerd",
+                "generic-env", "jira-serverinfo", "graphql-detect"} & excluded
     assert "default-login" in _arg(captured["command"], "-etags").split(",")
 
 

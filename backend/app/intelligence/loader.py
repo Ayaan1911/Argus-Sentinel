@@ -59,10 +59,12 @@ class IntelligenceLoader:
         # By file name ("apache"), or by the entry's own "service" name, which
         # is what httpx's tech detection reports ("Apache HTTP Server",
         # "Apache Tomcat"). Without the second lookup neither ever matched.
-        key = name.lower()
+        # Exact after normalizing case and spacing, never a substring.
+        key = " ".join((name or "").lower().split())
         techs = self.data["technologies"]
-        return techs.get(key) or next(
-            (e for e in techs.values() if str(e.get("service", "")).lower() == key), None)
+        return (techs.get(key) or next(
+            (e for e in techs.values() if " ".join(str(e.get("service", "")).lower().split()) == key),
+            None)) if key else None
 
     def get_vulnerability(self, name: str):
         return self.data["vulnerabilities"].get(name.lower())

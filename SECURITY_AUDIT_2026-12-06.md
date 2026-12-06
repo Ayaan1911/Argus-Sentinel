@@ -12,7 +12,7 @@ Three things stand between "careful demo" and "secure tool":
 2. **The headline feature, risk scoring, mis-scores every Nuclei vulnerability.** The reasoning engine reads `severity` from the top level of the record, but Nuclei puts it in `info.severity`. Every Nuclei finding (critical, high or low) is stored as **1.0 / informational** with confidence **1.0 / "confirmed"**. This was confirmed against the real parser and a real scan. A test fixture hides the bug by adding a top-level `severity` key that real Nuclei output never has.
 3. **The bundled scanner binaries are 2024-era builds.** They are compiled with Go 1.21 and 1.22 and parse attacker-controlled HTTP, TLS and DNS responses by design. Trivy reports 53 (httpx), 73 (nuclei) and 57 (subfinder) HIGH/CRITICAL issues, including CRITICAL Go `crypto/tls` CVE-2025-68121. The containers also run as root.
 
-**Totals: 39 findings — 0 CRITICAL, 4 HIGH (AS-1, SC-1, DI-1, CL-1), 19 MEDIUM, 16 LOW.** A follow-up pass found one more HIGH that this report missed: AS-16, Nuclei sending active attack payloads. It is now fixed; see "Correction" below. **Status update, later passes on this branch:** CL-1, AS-1, DI-1, SC-1, SC-2 and DI-2 are fixed; see each finding's Status line.
+**Totals: 39 findings — 0 CRITICAL, 4 HIGH (AS-1, SC-1, DI-1, CL-1), 19 MEDIUM, 16 LOW.** A follow-up pass found one more HIGH that this report missed: AS-16, Nuclei sending active attack payloads. It is now fixed; see "Correction" below. **Status update, later passes on this branch:** CL-1, AS-1, DI-1, SC-1, SC-2 and DI-2 are fixed; see each finding's Status line. A third pass found and fixed DH-1 (MEDIUM): findings stored and served content taken from targets.
 
 The SC-1 pass also fixed intelligence-library mismapping that this report did not list. `processor.py` scored Nuclei findings on generic tags (`exposure`, `config`, `misconfig`), with ties broken by load order. Of the 3,183 loaded templates:
 - 1,178 got directory-listing guidance;
@@ -109,7 +109,7 @@ None of these is a remote unauthenticated compromise of a properly deployed **de
       - Mongo Express `system.users` and Grafana users and data sources.
     - The static check then added 7 more: Ethereum `txpool_content`, five SAPControl log, environment and config-file reads, and Salesforce Aura Contact records.
     - `brickcom-camera-unauth-snapshot` is now excluded by ID, with the reason "downloads a camera image", not only through the shared `default-login` tag.
-  - **Scope of the refinement, as applied:** it covers databases and infrastructure services (data stores, caches, brokers, container and cluster APIs, monitoring stores). Web applications whose own API returns data without a login (WordPress plugin AJAX reads, GitLab's GraphQL user list, SiYuan's publish API) are still treated as reading an endpoint in its normal form. That boundary is recorded as a decision for the owner.
+  - **Scope of the refinement, as applied:** it covers databases and infrastructure services (data stores, caches, brokers, container and cluster APIs, monitoring stores). *Extended in the third pass, see "Passive scope extended to web applications" below:* web-application record queries are now excluded too.
   - **Static template check:** `scripts/check_passive_scope.py --static` reads the YAML of every template the production flags select and flags red-flag features:
     - methods other than GET/HEAD/OPTIONS, and cache PURGE;
     - credentials, and login or registration flows over HTTP, TCP and JavaScript;
@@ -126,6 +126,22 @@ None of these is a remote unauthenticated compromise of a properly deployed **de
     - The entry was reworked to "Exposed Login Panel With Known Default Credentials", matched on those exact template IDs through a new `nuclei_template_ids` field, checked before tags.
     - Its guidance tells the owner to confirm on the system that the defaults were changed. Argus never tries them.
 
+### Passive scope extended to web applications (2026-12-06, third pass)
+
+- **The rule, as added to CLAUDE.md:** for web applications, fetching a fixed resource the server publishes at a URL (files such as `.env` or `.git`, pages, metrics, status endpoints) is observation and allowed. Sending a query or action that pulls records from the application's data store is reading stored contents and excluded: GraphQL queries listing users, WordPress AJAX actions returning records, and user-data APIs (Discourse, Zulip, GitLab GraphQL, SiYuan publish).
+- **Applied template by template.**
+  - Reviewed: 387 loaded templates whose requests look like API, AJAX, GraphQL, RPC, export or search calls, plus 119 more API-shaped ones the first filter missed.
+  - Fixed resources stay: `.env` and config files, version, status, health and metrics endpoints, GraphQL introspection and engine fingerprints, settings pages, installers, `phpinfo`.
+- **161 templates excluded, each with its reason in `EXCLUDE_IDS`:**
+  - 136 that query an application's data store for records. Examples: user and account lists (GitLab, Zulip, Jenkins, Casdoor, EasyCVR, Gerrit); WordPress AJAX and REST reads of orders, users, posts, bookings and logs; Discourse private fields, revisions and user actions; SiYuan publish reads; repository, project and issue lists; Kubernetes API listings and secrets; log and history queries; database dumps and backups.
+  - 25 that the review found breaking the rule's other clauses: forged JWTs and tokens, guest or default-credential logins, path and parameter tricks that bypass access control, and requests built to force errors.
+  - Their 26 entries were removed from `scripts/passive_scope_reviewed.json`, which had passed them as normal-form reads.
+- **Result:**
+  - 2,857 templates load, down from 3,018; exclusions total 17 tags and 312 IDs.
+  - Static check: 208 flagged templates excluded, 334 reviewed, no problems.
+  - Request dump: 4,349 HTTP requests captured, all in scope, the same 13 matches.
+  - Real Juice Shop scan: 15 findings and 13 Nuclei matches, with the same titles, scores and guidance as the last pass. None of the 161 matched Juice Shop before.
+
 ### Nuclei v3.3.9 host-error skipping misbehaves (found in the follow-up pass)
 
 - **The behavior:** Nuclei's host-error cache treats different ports of one host as one target. A single "connection refused" on any other port marks the scanned target "unresponsive permanently", whatever `-mhe` is set to. Example: a template probing `juice-shop:8081` ended the `juice-shop:3000` scan.
@@ -138,6 +154,24 @@ None of these is a remote unauthenticated compromise of a properly deployed **de
   - **Without `-nmhe`:** two runs against Juice Shop each logged `Skipped juice-shop:5814 from target list as found unresponsive permanently` (the dead port only), then finished the `:3000` scan: 13 matches, 100 %, 5,353–5,359 of 5,330 planned requests sent.
   - **With `-nmhe`:** a run against an unresponsive address (`192.0.2.1`, RFC 5737 TEST-NET) took 1:56 (7,839 errors), about 13 % of the 900 s stage timeout.
   - **Decision:** per-host skipping would save little, so no per-host error cap was reinstated. The stopped-early safety net remains.
+
+## DH-1 (2026-12-06, third pass): scanner output was stored and shown with content taken from targets
+
+**DH-1 [MEDIUM] `backend/app/scanners/nuclei.py`, `nmap.py`, `processor.py`; `frontend/src/pages/FindingDetail.jsx` — Findings stored what was exposed, not just proof that it was.**
+- **What was stored:**
+  - Nuclei: the whole JSONL record went into `findings.raw_data`. That includes the full `request` and `response`, `extracted-results` and `curl-command`; responses ran up to 26 KB in the local database. A match on an exposed `.env` therefore kept the secrets in it.
+  - nmap: every script's output went into `raw_data["scripts"]`. `fingerprint-strings` holds raw service responses (up to 1.4 KB locally).
+  - httpx: no bodies or headers (`-irr`/`-irh` are not passed). It keeps the page title, server name, tech names, sizes and IPs.
+- **Where it was shown:** `FindingRead.raw_data` is returned by `GET /scans/{id}`, `/findings/scan/{id}` and `/findings/{id}`, and the finding page's "Raw Scanner Output" panel prints it. In demo mode the same endpoints serve demo scans to anonymous visitors (demo targets are locked to Juice Shop).
+- **Impact:** Argus became a second copy of any secret it found, kept in Postgres, its backups and every API response. Anyone with UI or API access could read it.
+- **Fix:**
+  - `processor.stored_raw_data()` runs on every finding before it is saved. For Nuclei it keeps `template-id`, `info`, `matched-at`, `matcher-name`, `timestamp` and the location fields (`type`, `host`, `ip`, `port`, `scheme`, `url`). For nmap it drops `scripts`. The auth signals are already parsed from the scripts at scan time.
+  - Scoring, correlation, diff and `scripts/rescore_nuclei_findings.py` read only kept fields. The SSH and Apache fallbacks still see the response, because they run before the strip.
+  - No masked snippet is kept. The matcher name and matched URL already say what was found.
+  - `scripts/strip_scanner_content.py` rewrites findings already stored, through the same function. It is idempotent and does a dry run unless given `--apply`. On the local databases it stripped 114 of 123 findings (main) and 16 of 18 (demo check); second runs changed 0. The README tells existing installs to run it.
+- **Test:** `backend/tests/test_stored_evidence.py` runs a real-shaped `generic-env` match whose response, extracted values and curl command hold a fake AWS key pair, plus nmap `fingerprint-strings` holding the same `.env`, through the real parsers, processor, correlation and Postgres. The key appears nowhere in the `findings` or `scans` rows, nor in 11 API responses. The test fails on the database check when the strip is removed.
+- **Verified live:** in a real Juice Shop scan, no stored field and none of the 23 API responses for it contain request, response, curl, extracted or script content. The finding page's raw panel shows only the kept fields.
+- **Status: Fixed.**
 
 ## Part A — Current reality
 
@@ -405,6 +439,15 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
   - Elasticsearch 8.17.0 on 9200 and 9300: unidentified (`wap-wsp?`, `vrace?`). nmap stops after its GenericLines probe and never sends the GET its "Elasticsearch REST API" signature would match.
 
   So MinIO stays removed and Elasticsearch gets no product names. The existing `elasticsearch` service name also did not come back for 8.17.
+
+**MinIO and Elasticsearch outcomes (2026-12-06, third pass).** Each was run through Argus's own httpx, nmap and Nuclei stages and the processor (`.scratch/sc1/stack_probe.py`).
+- **MinIO is back** as `technologies/minio_console`, guidance about an exposed management console. It matches httpx's `webserver` or page `title` exactly after normalizing case and spacing; `processor.py` now tries the Server header, then the title, against the technology's file name or `service`.
+  - Proof: MinIO RELEASE.2026-11-23 with the console on 8080 gave httpx `webserver: MinIO Console` and `title: MinIO Console`, matched to `technologies/minio_console`.
+  - **Limit:** on MinIO's default console port, 9001, nothing reaches it. httpx probes only 80, 443, 3000, 8000, 8080 and 8888, and nmap reports 9001 as "Golang net/http server". Adding 9001 to httpx's ports is a decision for the owner.
+- **Elasticsearch is removed.**
+  - No loaded Nuclei template identifies it by its own ID. The one that does, `elasticsearch`, is excluded because it reads `_all/_search`. On 8.17.0, with security off and on, only generic fingerprinters fired, and only when Nuclei was pointed at `:9200` by hand: `fingerprinthub-web-fingerprints` (matcher `elasticsearch`) and `favicon-detect` (`elastic-database`). Matching on their template IDs would match every product they fingerprint.
+  - 7.17.29, the latest 7.x, did no better: nmap reports `wap-wsp` with no product (its "Elasticsearch REST API" signatures expect `HTTP/1.0`; Elasticsearch answers `HTTP/1.1`), with the same generic Nuclei matches.
+  - The library is still 45 entries: 23 services, 13 technologies, 9 vulnerabilities.
 
 **DI-2 [MEDIUM] `backend/Dockerfile` (no `USER`), `docker-compose.yml:36-39, 57-60` — Every container runs as root, and the worker has a writable bind mount of the source tree.**
 - **Description:** The API and worker run as uid 0. In self-hosted mode the worker mounts `./backend:/app` read-write while running nmap and nuclei against hostile targets as root. A scanner exploit could therefore modify host source code. No `cap_drop`, `read_only` or `no-new-privileges` is set.

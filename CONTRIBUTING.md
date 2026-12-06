@@ -34,7 +34,7 @@ If you want to iterate on the backend outside Docker (faster reload than rebuild
 ## Running Tests
 
 ```bash
-cd backend && pytest        # 178 tests
+cd backend && pytest        # 182 tests
 cd frontend && npm test     # vitest, 27 tests
 ```
 

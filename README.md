@@ -19,7 +19,7 @@ The landing page, scan workspace, finding details, and intelligence library shar
 - **Scan-history diffing** — rerun a target and every scan is compared against a previous one: what's **NEW**, what's **RESOLVED**, and what **CHANGED** (old and new risk score side by side). Pick any earlier scan of the same target to compare against.
 - **Correlation & reasoning scoring engine** — every finding ships with a `reasoning_breakdown`: a base score plus labeled modifiers (e.g. internet-facing, password auth enabled, outdated version, default port) and any cross-finding correlation rules that fired, so you see *why* a score is what it is, not just a severity label.
 - **Audience-specific guidance** — the same finding reads differently for a Student, Developer, Bug Bounty Hunter, Pentester, or Security Professional; pick who's reading and the guidance adapts.
-- **45-entry intelligence library** — a real, verified JSON knowledge base (24 services, 12 technologies, 9 vulnerability classes) the scoring engines actually read from at scan time, and browsable directly in the UI.
+- **45-entry intelligence library** — a real, verified JSON knowledge base (23 services, 13 technologies, 9 vulnerability classes) the scoring engines actually read from at scan time, and browsable directly in the UI.
 - **Dashboard** — latest scan status, per-scan severity and top findings, comparison with the prior completed scan of the same target, and paginated scan history. Historical totals are labelled separately so repeated findings across runs are not mistaken for current exposure.
 - **Hardened by default** — API-key auth with the key kept server-side (never in the browser bundle), SSRF target validation, rate-limited scan creation, restricted CORS, and every published port bound to `127.0.0.1` (Postgres, Redis and Juice Shop not published at all). An optional demo mode scans only bundled Juice Shop on an isolated worker network and prunes demo scans after 24h (see [DEMO_DEPLOYMENT.md](DEMO_DEPLOYMENT.md)).
 
@@ -52,6 +52,12 @@ curl -X POST http://localhost:8000/api/v1/scans/ \
 ```
 
 > **Upgrading from a version before 2026-12-06? Rotate your API key.** Older setups copied `API_KEY` into `frontend/.env` as `VITE_API_KEY`, which put it in the JavaScript served to every browser that opened the UI, and the ports were published on all interfaces. Treat that key as exposed: generate a new `API_KEY` in `.env` (for example `openssl rand -hex 32`) and delete `frontend/.env`, which is no longer used. The frontend server refuses to start while `VITE_API_KEY` is still set.
+
+> **Upgrading with scans already stored? Strip target content from them.** Scans saved before 2026-12-06 kept Nuclei's full request and response, its extracted values and curl command, and nmap's script output, and the API and the finding page showed them. That can include a secret a template found, such as a `.env` body. New scans keep only the proof. Run this once after upgrading (it is a dry run without `--apply`, and a second run changes nothing):
+>
+> ```bash
+> docker compose run --rm -e PYTHONPATH=/app worker python /scripts/strip_scanner_content.py --apply
+> ```
 
 The two commands above (`scripts/setup.sh`, then `docker compose up`) are how you see Argus Sentinel running — it's self-hosted by design, so there's no hosted instance to visit. Everything below is captured from a real local stack.
 
@@ -143,7 +149,7 @@ Raw scanner output alone isn't a finding — it's an input. Three engines turn i
   "Pipeline-tested" means a Postgres-backed test feeds real-shaped tool output through the actual scanner parsers, scoring, and storage, and checks the modifier comes out the other end (`test_every_correlation_rule_fires_through_the_real_pipeline`). The bundled Juice Shop target triggers none of them, which is correct: it has no SSH or database ports, nmap can't version its Node service, and its title isn't an admin page.
 - **Confidence Engine** — separately scores how *certain* a finding is (scanner reliability + corroborating evidence + intelligence-library match), independent of how severe it is — a finding can be high-confidence and low-severity, or the reverse.
 
-All three are backed by **`argus-intelligence/`**, a 45-entry JSON knowledge base (24 services, 12 technologies, 9 vulnerability classes) that the scoring engines look up by scanner-reported name/product — not a hardcoded lookup table inline in the scoring code.
+All three are backed by **`argus-intelligence/`**, a 45-entry JSON knowledge base (23 services, 13 technologies, 9 vulnerability classes) that the scoring engines look up by scanner-reported name/product — not a hardcoded lookup table inline in the scoring code.
 
 ## Security Posture
 
@@ -151,9 +157,10 @@ All three are backed by **`argus-intelligence/`**, a 45-entry JSON knowledge bas
 - **Network exposure** — the frontend and API ports are bound to `127.0.0.1`; Postgres, Redis and Juice Shop are not published.
 - **SSRF target validation** — submitted targets are resolved and rejected with a `422` before any scan is dispatched if they resolve to a loopback, link-local (including the `169.254.169.254` cloud metadata address), private, reserved, or multicast address. The bundled `juice-shop` container is explicitly allowlisted as the intended local target.
 - **Rate limiting** — scan creation (`POST /api/v1/scans/`) is limited to 5 requests/minute per client.
+- **Stored evidence, not content** — a finding keeps proof that something is exposed (template ID, the template's info block, matched URL, matcher name, timestamp), never what was exposed: response and request bodies, extracted values, curl commands and nmap script output are dropped before saving.
 - **CORS** — restricted to the origins listed in `ALLOWED_ORIGINS` (`.env`), not wide open.
 - **Least-privilege containers** — the API and worker run as an unprivileged user with every Linux capability dropped. The worker gets back only `NET_RAW`, which the nmap binary alone holds as a file capability, so nmap still runs real SYN scans.
-- **Passive scanning** — Argus only observes. Nuclei runs exposure, misconfiguration and technology templates, minus every template whose requests exploit, bypass a control (including logging in), reach elsewhere, inject attack-shaped input, change state, or read what an open database or service stores (status and version probes stay). That is 17 tags and 151 template IDs, each excluded with its reason in `backend/app/scanners/nuclei.py`. `scripts/check_passive_scope.py` reads every selected template for red flags (`--static`) and checks every request Nuclei sends to Juice Shop against that rule.
+- **Passive scanning** — Argus only observes. Nuclei runs exposure, misconfiguration and technology templates, minus every template whose requests exploit, bypass a control (including logging in), reach elsewhere, inject attack-shaped input, change state, read what an open database or service stores (status and version probes stay), or query a web application's data store for records (fixed files and pages it publishes stay). That is 17 tags and 312 template IDs, each excluded with its reason in `backend/app/scanners/nuclei.py`. `scripts/check_passive_scope.py` reads every selected template for red flags (`--static`) and checks every request Nuclei sends to Juice Shop against that rule.
 
 ## Frontend
 
