@@ -6,9 +6,8 @@ from app.config import settings
 
 
 def rate_limit_key(request: Request) -> str:
-    # In demo mode every visitor sends the same public DEMO_API_KEY, so
-    # keying by that would put all demo traffic in one shared bucket — key
-    # by remote address instead so the per-visitor limit actually applies.
+    # Demo requests carry no key, so the per-visitor limit has to be keyed
+    # by remote address (Caddy's X-Forwarded-For, trusted by the API).
     if settings.DEMO_MODE:
         return get_remote_address(request)
     api_key = request.headers.get("x-api-key")

@@ -335,6 +335,31 @@ def test_every_correlation_rule_fires_through_the_real_pipeline(clean_db, caplog
     assert "multiple_high_severity" in caplog.text
 
 
+def test_nuclei_timeout_keeps_partial_findings_and_scan_completes(clean_db):
+    """nuclei killed at its stage timeout: the line it streamed before the
+    kill is stored, the half-written line after it is dropped, and the scan
+    is completed (not failed) with the stage marked as a timed-out partial."""
+    from app.tasks.scan_tasks import run_scan
+
+    scan_id = _insert_pending_scan(clean_db["sync_engine"])
+    ok = {"status": "success", "detail": None}
+    partial = _REAL_NUCLEI_LINE + '\n{"template-id": "cut-off-by-the-kill", "inf'
+    nuclei_timeout = AsyncMock(return_value=(partial, "", {"status": "timeout", "detail": "exceeded 900s"}))
+    with patch("app.scanners.subfinder.run", new=AsyncMock(return_value=([], ok))), \
+         patch("app.scanners.httpx.run", new=AsyncMock(return_value=([], ok))), \
+         patch("app.scanners.nmap.run", new=AsyncMock(return_value=([], ok))), \
+         patch("app.scanners.nuclei.run_subprocess", new=nuclei_timeout):
+        run_scan(scan_id, "example.com", "student")
+
+    row = _fetch_scan(clean_db["sync_engine"], scan_id)
+    assert row["status"] == "completed"
+    stage = row["stage_status"]["nuclei"]
+    assert stage["status"] == "success" and stage["timed_out"] is True
+    assert stage["detail"] == "1 found (timed out after 900s, partial results)"
+    assert list(_fetch_findings(clean_db["sync_engine"], scan_id)) == [
+        "Apache mod_negotiation - Pseudo Directory Listing: http://example.com/index"]
+
+
 def test_scope_rejects_poisoned_discovery_and_private_dns(monkeypatch):
     from app.tasks.scan_tasks import _check_scope
     from app.schemas.scan import socket

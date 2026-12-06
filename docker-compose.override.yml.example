@@ -1,13 +1,53 @@
-version: '3.8'
-
-# Copy this file to docker-compose.override.yml (gitignored, auto-loaded by
-# `docker compose up`) to expose db/redis on the host for local debugging
-# with a client like psql or redis-cli. Never commit the copied file.
+# Copy to docker-compose.override.yml (gitignored, auto-loaded by
+# `docker compose up`) and keep only the blocks you need. Never commit the copy.
+#
+# By default every published port is bound to 127.0.0.1 (this machine only):
+# frontend 5173, API 8000. Juice Shop, Postgres and Redis are not published
+# at all; the containers reach each other on the internal Docker network.
+#
+# !override replaces the base file's port list instead of adding to it
+# (Docker Compose 2.24.4+).
 services:
-  db:
-    ports:
-      - "5432:5432"
 
-  redis:
-    ports:
-      - "6379:6379"
+  # --- Serve on your LAN ------------------------------------------------------
+  # WARNING: anyone who can reach this port gets the full app WITHOUT a key.
+  # The frontend server adds the API key itself to every /api request it
+  # proxies, so the frontend port is as powerful as the key: they can start
+  # scans (which make this machine send traffic to the targets they choose),
+  # read every past result and delete scans. Only do this on a network where
+  # you trust everyone, or put an authenticating reverse proxy in front.
+  # frontend:
+  #   ports: !override
+  #     - "0.0.0.0:5173:5173"
+  #   environment:
+  #     # Vite only answers requests for localhost/IP hosts by default; add the
+  #     # name you browse to, if it is not an IP address.
+  #     __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: argus.lan
+
+  # --- Behind a reverse proxy on this host (see Caddyfile.example) -----------
+  # Keep the default 127.0.0.1 bindings and point the proxy at
+  # 127.0.0.1:5173. Only the hostname needs allowing; the same warning
+  # applies: the proxy must authenticate users, because the frontend port
+  # adds the API key for them.
+  # frontend:
+  #   environment:
+  #     __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: argus.example.com
+
+  # --- Direct API access from other machines ----------------------------------
+  # Exposes the API itself; callers still need X-API-Key. Rarely needed.
+  # api:
+  #   ports: !override
+  #     - "0.0.0.0:8000:8000"
+
+  # --- Local debugging with psql / redis-cli / a browser on Juice Shop -------
+  # Loopback only. Juice Shop is a deliberately vulnerable app: never publish
+  # it beyond 127.0.0.1.
+  # db:
+  #   ports:
+  #     - "127.0.0.1:5432:5432"
+  # redis:
+  #   ports:
+  #     - "127.0.0.1:6379:6379"
+  # juice-shop:
+  #   ports:
+  #     - "127.0.0.1:3000:3000"

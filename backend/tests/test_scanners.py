@@ -7,6 +7,7 @@ status classification for timeout/no_binary/malformed-output cases.
 """
 import asyncio
 import json
+import sys
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -30,34 +31,31 @@ def test_run_subprocess_no_binary():
     assert status["status"] == "no_binary"
 
 
-def test_run_subprocess_timeout():
-    proc = AsyncMock()
-    proc.communicate = AsyncMock(side_effect=asyncio.TimeoutError())
-    proc.kill = lambda: None
-    with patch("asyncio.create_subprocess_exec", new=AsyncMock(return_value=proc)), \
-         patch("asyncio.wait_for", new=AsyncMock(side_effect=asyncio.TimeoutError())):
-        _, _, status = asyncio.run(run_subprocess(["/bin/sleep", "999"], timeout=1))
-    assert status["status"] == "timeout"
+# Real child processes (this interpreter), so the streaming read path runs for real.
+def _py(code):
+    return [sys.executable, "-c", code]
+
+
+def test_run_subprocess_timeout_keeps_partial_output():
+    code = "import sys,time; print('line-1', flush=True); print('err-1', file=sys.stderr, flush=True); time.sleep(30)"
+    stdout, stderr, status = asyncio.run(run_subprocess(_py(code), timeout=2))
+    assert status == {"status": "timeout", "detail": "exceeded 2s"}
+    assert stdout.strip() == "line-1"
+    assert "err-1" in stderr
 
 
 def test_run_subprocess_nonzero_exit():
-    proc = AsyncMock()
-    proc.returncode = 1
-    proc.communicate = AsyncMock(return_value=(b"", b"boom"))
-    with patch("asyncio.create_subprocess_exec", new=AsyncMock(return_value=proc)):
-        _, _, status = asyncio.run(run_subprocess(["/bin/false"]))
+    code = "import sys; print('boom', file=sys.stderr); sys.exit(1)"
+    _, _, status = asyncio.run(run_subprocess(_py(code)))
     assert status["status"] == "failed"
     assert "boom" in status["detail"]
 
 
-def test_run_subprocess_success():
-    proc = AsyncMock()
-    proc.returncode = 0
-    proc.communicate = AsyncMock(return_value=(b"ok\n", b""))
-    with patch("asyncio.create_subprocess_exec", new=AsyncMock(return_value=proc)):
-        stdout, _, status = asyncio.run(run_subprocess(["/bin/echo", "ok"]))
+def test_run_subprocess_success_with_stdin():
+    code = "import sys; print(sys.stdin.read().upper())"
+    stdout, _, status = asyncio.run(run_subprocess(_py(code), input_bytes=b"ok"))
     assert status == {"status": "success", "detail": None}
-    assert stdout.strip() == "ok"
+    assert stdout.strip() == "OK"
 
 
 # --- normalize_target: consistent across every scanner ---
@@ -379,3 +377,32 @@ def test_nmap_port_findings_include_each_host_address():
         findings, status = asyncio.run(nmap.run(["example.com", "sub.example.com"]))
     assert status["status"] == "success"
     assert [f["raw_data"]["host"] for f in findings] == ["192.0.2.1", "192.0.2.2"]
+
+
+def test_nuclei_timeout_keeps_streamed_findings():
+    import app.scanners.nuclei as nuclei_mod
+
+    line = json.dumps({"template-id": "swagger-api", "info": {"name": "Public Swagger API - Detect",
+                       "severity": "info", "tags": ["exposure", "api"]}, "matched-at": "http://example.com/api-docs"})
+    partial = line + "\n" + line.replace("swagger-api", "tech-detect") + '\n{"template-id": "cut-off'
+
+    async def fake_run_subprocess(command, timeout=300, input_bytes=None):
+        return partial, "", {"status": "timeout", "detail": f"exceeded {timeout}s"}
+
+    with patch.object(nuclei_mod, "run_subprocess", fake_run_subprocess):
+        findings, status = asyncio.run(nuclei_mod.run(["http://example.com"]))
+
+    assert [f["raw_data"]["template-id"] for f in findings] == ["swagger-api", "tech-detect"]
+    assert status == {"status": "success", "timed_out": True,
+                      "detail": "2 found (timed out after 900s, partial results)"}
+
+
+def test_nuclei_timeout_with_no_output_is_still_partial_not_failed():
+    import app.scanners.nuclei as nuclei_mod
+
+    async def fake_run_subprocess(command, timeout=300, input_bytes=None):
+        return "", "", {"status": "timeout", "detail": f"exceeded {timeout}s"}
+
+    with patch.object(nuclei_mod, "run_subprocess", fake_run_subprocess):
+        findings, status = asyncio.run(nuclei_mod.run(["http://example.com"]))
+    assert findings == [] and status["timed_out"] is True and status["status"] == "success"

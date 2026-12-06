@@ -59,6 +59,11 @@ def is_outdated(version: str, min_secure_version: str) -> bool | None:
     return observed < floor
 
 
+async def _drain(stream: asyncio.StreamReader, sink: list[bytes]) -> None:
+    while chunk := await stream.read(65536):
+        sink.append(chunk)
+
+
 async def run_subprocess(command: list[str], timeout: int = 300, input_bytes: bytes | None = None):
     """Run a subprocess and classify the outcome so callers can distinguish
     binary-not-found, timeout, non-zero exit, and success as separate cases
@@ -66,6 +71,8 @@ async def run_subprocess(command: list[str], timeout: int = 300, input_bytes: by
 
     Returns (stdout: str, stderr: str, status: dict) where status is
     {"status": "success" | "failed" | "timeout" | "no_binary", "detail": str | None}.
+    Output is read as it streams, so on "timeout" stdout/stderr hold whatever
+    the process wrote before it was killed (callers may use it as partial).
     """
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -77,17 +84,39 @@ async def run_subprocess(command: list[str], timeout: int = 300, input_bytes: by
     except FileNotFoundError:
         return "", "", {"status": "no_binary", "detail": f"{command[0]} not found"}
 
+    out, err = [], []
+    readers = asyncio.gather(_drain(proc.stdout, out), _drain(proc.stderr, err))
+    timed_out = False
     try:
-        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(input=input_bytes), timeout=timeout)
-    except asyncio.TimeoutError:
+        async with asyncio.timeout(timeout):
+            if input_bytes is not None:
+                try:
+                    proc.stdin.write(input_bytes)
+                    await proc.stdin.drain()
+                    proc.stdin.close()
+                except (BrokenPipeError, ConnectionResetError):
+                    pass  # child exited without reading stdin, as communicate() tolerated
+            await proc.wait()
+    except TimeoutError:
+        timed_out = True
         try:
             proc.kill()
         except ProcessLookupError:
             pass
-        return "", "", {"status": "timeout", "detail": f"exceeded {timeout}s"}
+        await proc.wait()
+    # The pipes hit EOF once the process is gone; the bound only guards against
+    # a grandchild that inherited them and keeps them open.
+    try:
+        async with asyncio.timeout(10):
+            await readers
+    except TimeoutError:
+        readers.cancel()
 
-    stdout = strip_ansi(stdout_b.decode('utf-8', errors='replace'))
-    stderr = strip_ansi(stderr_b.decode('utf-8', errors='replace'))
+    stdout = strip_ansi(b"".join(out).decode('utf-8', errors='replace'))
+    stderr = strip_ansi(b"".join(err).decode('utf-8', errors='replace'))
+
+    if timed_out:
+        return stdout, stderr, {"status": "timeout", "detail": f"exceeded {timeout}s"}
 
     if proc.returncode != 0:
         detail = stderr.strip()[:500] or f"exit code {proc.returncode}"

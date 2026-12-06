@@ -43,6 +43,8 @@ Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user 
 - All DB access goes through the SQLAlchemy ORM — no raw SQL string interpolation.
 - Error handling in scanner wrappers should distinguish binary-not-found, timeout, non-zero exit, and malformed output as separate cases, not a single generic catch-all.
 - Reuse the existing `argus-intelligence/` JSON data for vulnerability/technology lookups rather than hardcoding new lookup tables inline.
+- The API key never goes in a `VITE_*` (or any other build-time) variable: Vite ships those to the browser. The browser calls same-origin `/api/v1`; self-hosted, the Vite dev server's proxy (`frontend/vite.config.js`) adds `X-API-Key` from its runtime `API_KEY` env. Demo mode requires no key (`dependencies/auth.py`).
+- Published ports in `docker-compose.yml` bind to `127.0.0.1` only; Postgres, Redis and Juice Shop are not published. Wider exposure is opt-in via `docker-compose.override.yml.example`.
 
 ## 5. Commands
 
@@ -57,8 +59,8 @@ cd backend && pytest
 # Backend, running outside Docker for iteration
 cd backend && uvicorn app.main:app --reload
 
-# Frontend dev server
-cd frontend && npm run dev
+# Frontend dev server outside Docker (proxies /api to localhost:8000 with this key)
+cd frontend && API_KEY=<value from .env> npm run dev
 
 # Frontend build
 cd frontend && npm run build

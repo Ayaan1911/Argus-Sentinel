@@ -22,9 +22,11 @@ function StageStatusBar({ stageStatus, findings, summary }) {
         const s = stageStatus[stage];
         const count = summary?.by_type?.[STAGE_TYPE[stage]] ?? findings.filter(f => f.type === STAGE_TYPE[stage]).length;
         const isOk = s.status === 'success';
-        // A stage that succeeded but stopped early (nuclei's host error limit)
-        // must not look identical to a complete run.
-        const pill = s.stopped_early ? 'partial' : isOk ? 'success' : 'failed';
+        // A stage that succeeded with partial results (nuclei stopped early or
+        // hit its stage timeout) must not look identical to a complete run.
+        const partialReason = s.timed_out ? 'timed out, partial results'
+          : s.stopped_early ? 'stopped early: host error limit reached' : null;
+        const pill = partialReason ? 'partial' : isOk ? 'success' : 'failed';
         return (
           <div
             key={stage}
@@ -33,8 +35,8 @@ function StageStatusBar({ stageStatus, findings, summary }) {
           >
             <span className="font-bold uppercase text-textpri">{STAGE_LABELS[stage]}</span>
             <StatusPill status={pill}>
-              {s.stopped_early
-                ? `${count} found (stopped early: host error limit reached)`
+              {partialReason
+                ? `${count} found (${partialReason})`
                 : isOk ? `${count} found` : `${s.status}${s.detail ? ` (${s.detail})` : ''}`}
             </StatusPill>
           </div>

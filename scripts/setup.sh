@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# One-time local dev setup: creates .env and frontend/.env from their
-# .example templates (if not already present), with a real, matching random
-# API_KEY already filled in on both sides — so `docker compose up --build -d`
-# works immediately afterward with no manual .env editing required for a
-# normal local dev loop.
+# One-time local dev setup: creates .env from .env.example (if not already
+# present) with a random API_KEY and SECRET_KEY filled in, so
+# `docker compose up --build -d` works immediately afterward. The key stays
+# server-side: the frontend dev server reads API_KEY from this .env at
+# runtime and adds it to proxied /api requests (frontend/vite.config.js).
 #
 # Usage: bash scripts/setup.sh
 set -euo pipefail
@@ -29,19 +29,6 @@ else
   sed -i.bak "s/^API_KEY=.*/API_KEY=${api_key}/" .env && rm -f .env.bak
   sed -i.bak "s/^SECRET_KEY=.*/SECRET_KEY=${secret_key}/" .env && rm -f .env.bak
   echo "Created .env with a generated API_KEY and SECRET_KEY."
-fi
-
-if [ -f frontend/.env ]; then
-  echo "frontend/.env already exists — leaving it untouched."
-else
-  cp frontend/.env.example frontend/.env
-  # Reuse whatever ended up in .env's API_KEY (just-generated above, or
-  # already there from an earlier run) so the two are guaranteed to match —
-  # this is the value that has to be identical on both sides for the
-  # frontend's X-API-Key header to authenticate against the backend.
-  api_key="$(grep '^API_KEY=' .env | cut -d= -f2-)"
-  sed -i.bak "s/^VITE_API_KEY=.*/VITE_API_KEY=${api_key}/" frontend/.env && rm -f frontend/.env.bak
-  echo "Created frontend/.env with VITE_API_KEY matching the backend's API_KEY."
 fi
 
 echo

@@ -32,9 +32,9 @@ This remains a heuristic for non-port findings and historical port rows: a renam
 
 ## Security decisions and their limits
 
-- The API checks `X-API-Key` on scan and finding routes, uses constant-time comparison, and limits browser origins through `ALLOWED_ORIGINS`. The key is shared; there are no user accounts or per-user scan permissions.
+- The API checks `X-API-Key` on scan and finding routes with constant-time comparison. The browser never holds the key: the frontend server proxies same-origin `/api` requests and adds it server-side, and all published ports are bound to `127.0.0.1`. Whoever can reach the frontend port can therefore use the app; there are no user accounts or per-user scan permissions.
 - Normal target validation normalizes names, resolves addresses, and rejects private, loopback, link-local, reserved, multicast, and unspecified destinations. The bundled `juice-shop` hostname is a deliberate internal exception. The worker checks root and discovered names before active scanning and rejects out-of-scope results. DNS can still change after a check and before a scanner connects, so a public host needs outbound network restrictions as well.
-- Scan creation is rate-limited to 5/minute normally and 3/minute in demo mode, with a Redis daily demo scan ceiling. The demo key is intentionally public, so it is not a personal identity or a secret. The demo Compose stack puts Caddy in front of the API and trusts forwarded addresses only from its fixed internal address; per-visitor behavior still needs verification on the actual public host.
+- Scan creation is rate-limited to 5/minute normally and 3/minute in demo mode, with a Redis daily demo scan ceiling. Demo mode requires no key at all, because any key on a public page would be public. The demo Compose stack puts Caddy in front of the API and trusts forwarded addresses only from its fixed internal address; per-visitor behavior still needs verification on the actual public host.
 - Demo mode permits only bundled `juice-shop`, isolates the worker from outbound internet, hides ordinary scan records, blocks deletion, and prunes demo records after about 24 hours. All demo visitors can still read each other's demo scans. Keep private targets and sensitive findings out of the demo.
 
 ## Hardening completed since the original review

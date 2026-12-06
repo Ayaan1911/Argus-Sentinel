@@ -209,4 +209,23 @@ describe('ScanDetail polling', () => {
     expect(screen.getByText('0 found (stopped early: host error limit reached)')).toBeTruthy();
     expect(screen.getByText('0 found')).toBeTruthy(); // nmap: a complete stage keeps the plain label
   });
+
+  it('shows a nuclei stage that hit its timeout as partial results', async () => {
+    const stage_status = {
+      nuclei: { status: 'success', timed_out: true, detail: '0 found (timed out after 900s, partial results)' },
+    };
+    client.get.mockImplementation((url) => {
+      if (url.includes('/status')) {
+        const res = statusResponse('completed');
+        return Promise.resolve({ data: { ...res.data, stage_status } });
+      }
+      if (url.includes('/summary')) return Promise.resolve(summaryResponse);
+      return Promise.resolve(emptyFindingsResponse);
+    });
+
+    renderScanDetail();
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+    expect(screen.getByText('0 found (timed out, partial results)')).toBeTruthy();
+  });
 });

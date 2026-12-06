@@ -21,7 +21,7 @@ The landing page, scan workspace, finding details, and intelligence library shar
 - **Audience-specific guidance** — the same finding reads differently for a Student, Developer, Bug Bounty Hunter, Pentester, or Security Professional; pick who's reading and the guidance adapts.
 - **46-entry intelligence library** — a real, verified JSON knowledge base (25 services, 12 technologies, 9 vulnerability classes) the scoring engines actually read from at scan time, and browsable directly in the UI.
 - **Dashboard** — latest scan status, per-scan severity and top findings, comparison with the prior completed scan of the same target, and paginated scan history. Historical totals are labelled separately so repeated findings across runs are not mistaken for current exposure.
-- **Hardened by default** — API-key auth, SSRF target validation, rate-limited scan creation, restricted CORS, no DB/Redis ports exposed. An optional demo mode scans only bundled Juice Shop on an isolated worker network and prunes demo scans after 24h (see [DEMO_DEPLOYMENT.md](DEMO_DEPLOYMENT.md)).
+- **Hardened by default** — API-key auth with the key kept server-side (never in the browser bundle), SSRF target validation, rate-limited scan creation, restricted CORS, and every published port bound to `127.0.0.1` (Postgres, Redis and Juice Shop not published at all). An optional demo mode scans only bundled Juice Shop on an isolated worker network and prunes demo scans after 24h (see [DEMO_DEPLOYMENT.md](DEMO_DEPLOYMENT.md)).
 
 ## Quick Start
 
@@ -32,16 +32,17 @@ bash scripts/setup.sh
 docker compose up --build -d
 ```
 
-`scripts/setup.sh` creates `.env` and `frontend/.env` from their `.example` templates with a real, matching, randomly-generated `API_KEY` already filled in on both sides — there's no manual editing step for a normal local dev setup. The only real prerequisite is Docker itself (`docker compose version` to confirm you have the Compose plugin).
+`scripts/setup.sh` creates `.env` from `.env.example` with a randomly generated `API_KEY` and `SECRET_KEY` — there's no manual editing step for a normal local dev setup. The browser never sees the key: the UI calls same-origin `/api`, and the frontend server proxies those requests to the API, adding `X-API-Key` server-side from `.env` at runtime. The only real prerequisite is Docker itself (`docker compose version` to confirm you have the Compose plugin).
 
 | Service | URL |
 |---|---|
 | Frontend | http://localhost:5173 |
 | API | http://localhost:8000 |
 | API docs | http://localhost:8000/docs |
-| OWASP Juice Shop (bundled scan target) | http://localhost:3000 |
 
-Every API call other than `/health` requires the `X-API-Key` header, matching the `API_KEY` in `.env`. Run a scan against the bundled Juice Shop instance to see real output end to end:
+Both are bound to `127.0.0.1`, so they are reachable from this machine only. Juice Shop, Postgres and Redis are not published to the host; the containers reach each other on the internal Docker network. To serve on a LAN or behind a reverse proxy, or to reach Juice Shop/Postgres/Redis from the host for debugging, see [`docker-compose.override.yml.example`](docker-compose.override.yml.example). Read its warning first: the frontend port adds the API key to every request, so whoever can reach it can use the whole app.
+
+Calling the API directly (other than `/health`) requires the `X-API-Key` header, matching the `API_KEY` in `.env`. Run a scan against the bundled Juice Shop instance to see real output end to end:
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/scans/ \
@@ -50,7 +51,7 @@ curl -X POST http://localhost:8000/api/v1/scans/ \
   -d '{"target": "juice-shop"}'
 ```
 
-`db` and `redis` are not exposed to the host — only `api` (8000), `frontend` (5173), and the `juice-shop` target container (3000) publish ports.
+> **Upgrading from a version before 2026-12-06? Rotate your API key.** Older setups copied `API_KEY` into `frontend/.env` as `VITE_API_KEY`, which put it in the JavaScript served to every browser that opened the UI, and the ports were published on all interfaces. Treat that key as exposed: generate a new `API_KEY` in `.env` (for example `openssl rand -hex 32`) and delete `frontend/.env`, which is no longer used. The frontend server refuses to start while `VITE_API_KEY` is still set.
 
 The two commands above (`scripts/setup.sh`, then `docker compose up`) are how you see Argus Sentinel running — it's self-hosted by design, so there's no hosted instance to visit. Everything below is captured from a real local stack.
 
@@ -146,14 +147,15 @@ All three are backed by **`argus-intelligence/`**, a 46-entry JSON knowledge bas
 
 ## Security Posture
 
-- **Authentication** — every endpoint except `/health` requires a valid `X-API-Key` header; requests without one get a `401`.
+- **Authentication** — every API endpoint except `/health` requires a valid `X-API-Key` header; requests without one get a `401`. The key lives only in `.env` and the frontend server's runtime environment, which adds it to proxied `/api` requests; it is never a `VITE_*` build variable, so it is not in any asset sent to the browser. In demo mode no key is required (a key on a public site would be public); see [DEMO_DEPLOYMENT.md](DEMO_DEPLOYMENT.md).
+- **Network exposure** — the frontend and API ports are bound to `127.0.0.1`; Postgres, Redis and Juice Shop are not published.
 - **SSRF target validation** — submitted targets are resolved and rejected with a `422` before any scan is dispatched if they resolve to a loopback, link-local (including the `169.254.169.254` cloud metadata address), private, reserved, or multicast address. The bundled `juice-shop` container is explicitly allowlisted as the intended local target.
 - **Rate limiting** — scan creation (`POST /api/v1/scans/`) is limited to 5 requests/minute per client.
 - **CORS** — restricted to the origins listed in `ALLOWED_ORIGINS` (`.env`), not wide open.
 
 ## Frontend
 
-React 18 + Vite + Tailwind, talking to the API over axios with the API key wired in automatically:
+React 18 + Vite + Tailwind, calling the same-origin `/api/v1` over axios; the frontend server proxies it to the API and adds the key:
 
 | Page | Route | Purpose |
 |---|---|---|

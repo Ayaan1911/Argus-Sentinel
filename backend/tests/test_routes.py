@@ -461,7 +461,6 @@ def _fake_redis_class(start_count: int = 0):
 
 def test_demo_mode_rejects_real_domain_target(client, auth_headers, monkeypatch):
     monkeypatch.setattr(settings, "DEMO_MODE", True)
-    monkeypatch.setattr(settings, "DEMO_API_KEY", auth_headers["x-api-key"])
 
     with patch("app.routers.scans.Redis", _fake_redis_class()):
         r = client.post("/api/v1/scans/", json={"target": "example.com"}, headers=auth_headers)
@@ -475,7 +474,6 @@ def test_demo_mode_rejects_previously_allowed_private_ip_too(client, auth_header
     # this isn't "only newly-invalid targets get caught," everything except
     # juice-shop is invalid in demo mode, full stop.
     monkeypatch.setattr(settings, "DEMO_MODE", True)
-    monkeypatch.setattr(settings, "DEMO_API_KEY", auth_headers["x-api-key"])
 
     with patch("app.routers.scans.Redis", _fake_redis_class()):
         r = client.post("/api/v1/scans/", json={"target": "10.0.0.5"}, headers=auth_headers)
@@ -485,7 +483,6 @@ def test_demo_mode_rejects_previously_allowed_private_ip_too(client, auth_header
 
 def test_demo_mode_still_allows_juice_shop(client, auth_headers, monkeypatch):
     monkeypatch.setattr(settings, "DEMO_MODE", True)
-    monkeypatch.setattr(settings, "DEMO_API_KEY", auth_headers["x-api-key"])
 
     with patch("app.routers.scans.run_scan") as mock_run_scan, \
          patch("app.routers.scans.Redis", _fake_redis_class()):
@@ -498,7 +495,6 @@ def test_demo_mode_still_allows_juice_shop(client, auth_headers, monkeypatch):
 
 def test_demo_mode_rejects_public_target(client, auth_headers, monkeypatch):
     monkeypatch.setattr(settings, "DEMO_MODE", True)
-    monkeypatch.setattr(settings, "DEMO_API_KEY", auth_headers["x-api-key"])
 
     with patch("app.routers.scans.Redis", _fake_redis_class()):
         r = client.post("/api/v1/scans/", json={"target": "scanme.nmap.org"}, headers=auth_headers)
@@ -508,7 +504,6 @@ def test_demo_mode_rejects_public_target(client, auth_headers, monkeypatch):
 
 def test_demo_mode_scans_are_flagged_is_demo(client, clean_db, auth_headers, monkeypatch):
     monkeypatch.setattr(settings, "DEMO_MODE", True)
-    monkeypatch.setattr(settings, "DEMO_API_KEY", auth_headers["x-api-key"])
 
     with patch("app.routers.scans.run_scan"), \
          patch("app.routers.scans.Redis", _fake_redis_class()):
@@ -527,25 +522,19 @@ def test_demo_mode_scans_are_flagged_is_demo(client, clean_db, auth_headers, mon
     assert is_demo is True
 
 
-def test_demo_mode_requires_the_demo_api_key_not_the_normal_one(client, auth_headers, monkeypatch):
-    monkeypatch.setattr(settings, "DEMO_MODE", True)
-    monkeypatch.setattr(settings, "DEMO_API_KEY", "the-public-demo-key")
+def test_demo_mode_needs_no_key_and_self_hosted_still_does(client, monkeypatch):
+    # Any key a public demo page sends is public, so demo mode checks none;
+    # the allowlist, rate limit, ceiling and pruning are the real bounds.
+    with patch("app.routers.scans.Redis", _fake_redis_class()), patch("app.routers.scans.run_scan"):
+        monkeypatch.setattr(settings, "DEMO_MODE", False)
+        r_self_hosted = client.post("/api/v1/scans/", json={"target": "juice-shop"})
+        monkeypatch.setattr(settings, "DEMO_MODE", True)
+        r_demo = client.post("/api/v1/scans/", json={"target": "juice-shop"})
+        r_demo_bad_target = client.post("/api/v1/scans/", json={"target": "example.com"})
 
-    with patch("app.routers.scans.Redis", _fake_redis_class()):
-        # The normal API key (auth_headers) no longer works once demo mode is on...
-        r_wrong = client.post(
-            "/api/v1/scans/", json={"target": "juice-shop"},
-            headers=auth_headers,
-        )
-        # ...only the published demo key does.
-        with patch("app.routers.scans.run_scan"):
-            r_right = client.post(
-                "/api/v1/scans/", json={"target": "juice-shop"},
-                headers={"x-api-key": "the-public-demo-key"},
-            )
-
-    assert r_wrong.status_code == 401
-    assert r_right.status_code == 200
+    assert r_self_hosted.status_code == 401
+    assert r_demo.status_code == 200
+    assert r_demo_bad_target.status_code == 422
 
 
 def test_demo_scan_ceiling_raises_429_once_exceeded(monkeypatch):
@@ -605,7 +594,6 @@ def test_public_demo_cannot_read_private_history_or_delete(client, clean_db, aut
     private_id = _create_scan_row(clean_db["sync_engine"], "juice-shop", "completed")
     finding_id = _create_finding_row(clean_db["sync_engine"], private_id)
     monkeypatch.setattr(settings, "DEMO_MODE", True)
-    monkeypatch.setattr(settings, "DEMO_API_KEY", auth_headers["x-api-key"])
 
     assert client.delete(f"/api/v1/scans/{private_id}", headers=auth_headers).status_code == 403
     assert client.get(f"/api/v1/scans/{private_id}", headers=auth_headers).status_code == 404
@@ -620,7 +608,6 @@ def test_public_demo_cannot_read_private_history_or_delete(client, clean_db, aut
 def test_public_demo_cannot_dedupe_private_scan(client, clean_db, auth_headers, monkeypatch):
     private_id = _create_scan_row(clean_db["sync_engine"], "juice-shop", "pending")
     monkeypatch.setattr(settings, "DEMO_MODE", True)
-    monkeypatch.setattr(settings, "DEMO_API_KEY", auth_headers["x-api-key"])
     with patch("app.routers.scans.run_scan") as task, patch("app.routers.scans.Redis", _fake_redis_class()):
         r = client.post("/api/v1/scans/", json={"target": "juice-shop"}, headers=auth_headers)
     assert r.status_code == 200

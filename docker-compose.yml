@@ -21,17 +21,19 @@ services:
       timeout: 3s
       retries: 15
 
+  # Scan target only: the worker reaches it on the internal network, so it is
+  # not published on the host.
   juice-shop:
     image: bkimminich/juice-shop
-    ports:
-      - "3000:3000"
     restart: unless-stopped
 
   api:
     build:
       context: ./backend
+    # Loopback only. To serve beyond this machine see
+    # docker-compose.override.yml.example.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./backend:/app
       - ./argus-intelligence:/argus-intelligence
@@ -72,12 +74,16 @@ services:
     build:
       context: ./frontend
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     volumes:
       - ./frontend:/app
       - /app/node_modules
-    env_file:
-      - ./frontend/.env
+    # The dev server proxies /api to the API and adds X-API-Key server-side
+    # (vite.config.js). API_KEY comes from the root .env at runtime and is
+    # never a VITE_* build variable, so it never reaches the browser.
+    environment:
+      API_PROXY_TARGET: http://api:8000
+      API_KEY: ${API_KEY:?Set API_KEY in .env (bash scripts/setup.sh creates one)}
 
 volumes:
   postgres_data:

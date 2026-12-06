@@ -1,16 +1,16 @@
-# Example for Caddy running on the same host as the Docker Compose stack.
-# Replace this name with a domain pointed at that host. Keep the app's
-# published API/frontend ports bound to 127.0.0.1 before using this file.
-demo.example.com {
-    handle /api/* {
-        reverse_proxy 127.0.0.1:8000
+# Example for Caddy on the same host as the self-hosted Compose stack, with
+# the app's ports left on their default 127.0.0.1 bindings. Replace the name
+# with a domain pointed at that host.
+#
+# Everything goes to the frontend server: it serves the UI and proxies /api,
+# adding the API key itself (frontend/vite.config.js). So whoever gets past
+# this proxy has full use of the app. basic_auth below is the minimum; do not
+# remove it. Generate the hash with: caddy hash-password
+# Also allow the hostname in Vite (see docker-compose.override.yml.example).
+argus.example.com {
+    basic_auth {
+        admin REPLACE_WITH_OUTPUT_OF_caddy_hash-password
     }
 
-    handle /health {
-        reverse_proxy 127.0.0.1:8000
-    }
-
-    handle {
-        reverse_proxy 127.0.0.1:5173
-    }
+    reverse_proxy 127.0.0.1:5173
 }

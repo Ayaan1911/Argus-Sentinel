@@ -30,7 +30,6 @@ services:
       - nuclei_templates:/root/nuclei-templates
     environment:
       DEMO_MODE: "true"
-      DEMO_API_KEY: ${DEMO_API_KEY:-argus-public-demo-2026}
       DEMO_SCAN_DAILY_LIMIT: ${DEMO_SCAN_DAILY_LIMIT:-500}
       ENVIRONMENT: production
     # Trust forwarded addresses from Caddy only, even though other services
@@ -42,12 +41,13 @@ services:
       context: ./frontend
       dockerfile: Dockerfile.demo
       args:
-        VITE_API_URL: /api/v1
         VITE_DEMO_MODE: "true"
-        VITE_API_KEY: ${DEMO_API_KEY:-argus-public-demo-2026}
     ports: !override []
     volumes: !override []
     env_file: !reset []
+    # Static nginx build: no proxy, no key. Drop the self-hosted proxy's
+    # API_KEY so the demo frontend container never holds it.
+    environment: !reset {}
     networks: [web]
 
   caddy:

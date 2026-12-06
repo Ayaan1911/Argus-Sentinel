@@ -39,3 +39,6 @@ docker-compose.override.yml
 .coverage
 coverage.xml
 htmlcov/
+
+# Local scratch files (dumps, captured samples, helper scripts); never committed.
+.scratch/

@@ -115,7 +115,10 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
     findings = []
 
     stdout, stderr, status = await run_subprocess(command, timeout=TIMEOUT_SECONDS)
-    if status["status"] != "success":
+    # A timeout still returns what nuclei streamed before it was killed: keep
+    # those findings and report the stage as partial, not failed.
+    timed_out = status["status"] == "timeout"
+    if status["status"] != "success" and not timed_out:
         logger.warning(f"nuclei {status['status']}: {status['detail']}")
         return findings, status
 
@@ -140,6 +143,11 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
 
     if parse_errors:
         logger.warning(f"nuclei: {parse_errors} line(s) failed to parse as JSON")
+
+    if timed_out:
+        detail = f"{len(findings)} found (timed out after {TIMEOUT_SECONDS}s, partial results)"
+        logger.warning(f"nuclei: {detail}")
+        return findings, {"status": "success", "timed_out": True, "detail": detail}
 
     if lines and not findings:
         detail = f"could not parse any of {len(lines)} output line(s) as JSON"

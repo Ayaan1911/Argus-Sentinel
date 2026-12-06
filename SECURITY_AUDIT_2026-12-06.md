@@ -12,7 +12,7 @@ Three things stand between "careful demo" and "secure tool":
 2. **The headline feature, risk scoring, mis-scores every Nuclei vulnerability.** The reasoning engine reads `severity` from the top level of the record, but Nuclei puts it in `info.severity`. Every Nuclei finding (critical, high or low) is stored as **1.0 / informational** with confidence **1.0 / "confirmed"**. This was confirmed against the real parser and a real scan. A test fixture hides the bug by adding a top-level `severity` key that real Nuclei output never has.
 3. **The bundled scanner binaries are 2024-era builds.** They are compiled with Go 1.21 and 1.22 and parse attacker-controlled HTTP, TLS and DNS responses by design. Trivy reports 53 (httpx), 73 (nuclei) and 57 (subfinder) HIGH/CRITICAL issues, including CRITICAL Go `crypto/tls` CVE-2025-68121. The containers also run as root.
 
-**Totals: 39 findings — 0 CRITICAL, 4 HIGH (AS-1, SC-1, DI-1, CL-1), 19 MEDIUM, 16 LOW.** A follow-up pass found one more HIGH that this report missed: AS-16, Nuclei sending active attack payloads. It is now fixed; see "Correction" below.
+**Totals: 39 findings — 0 CRITICAL, 4 HIGH (AS-1, SC-1, DI-1, CL-1), 19 MEDIUM, 16 LOW.** A follow-up pass found one more HIGH that this report missed: AS-16, Nuclei sending active attack payloads. It is now fixed; see "Correction" below. **Status update, later passes on this branch:** CL-1, AS-1 and DI-1 are fixed; see each finding's Status line.
 
 None of these is a remote unauthenticated compromise of a properly deployed **demo**, so nothing here is rated CRITICAL. However, finding 1 becomes "exploitable now" the moment the default self-hosted stack runs on any network you don't fully trust. Treat it as **urgent before anyone follows the README on a VPS**. The repository itself also lacks basic public-project controls: no branch protection on `main`, Dependabot disabled, and no `SECURITY.md`.
 
@@ -127,6 +127,19 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
   - Bind published ports to `127.0.0.1`.
   - Stop treating the build-time key as a secret: put the API behind a reverse proxy that injects the header server-side, or add a login that issues an httpOnly session cookie.
   - Say plainly in the README that anyone who can load the UI holds the key.
+- **Status (2026-12-06, AS-1/DI-1 pass): fixed** on this branch.
+  - **Self-hosted.** The browser now calls same-origin `/api/v1` and never holds the key. The Vite dev server (what the frontend container actually serves) proxies `/api` to the API and adds `X-API-Key` from its runtime `API_KEY` environment variable, which Compose fills from the root `.env`. `VITE_API_KEY`, `VITE_API_URL`, `frontend/.env.example` and setup's `frontend/.env` were removed, and `vite.config.js` refuses to start or build while `VITE_API_KEY` is set, so a stale `frontend/.env` cannot leak the key.
+  - **Demo.** Demo mode now requires no key (`dependencies/auth.py`). A key on a public site is public anyway; the bounds are the Juice-Shop-only allowlist, per-IP rate limit, daily ceiling and 24 h pruning. `DEMO_API_KEY` and the demo build argument were removed. `scripts/check_demo_compose.py` (run in CI) now fails if the demo frontend gets any `*KEY*` build argument or `API_KEY` in its environment.
+  - **Residual, accepted.** There are no user accounts, so whoever can reach the frontend port can use the app; the proxy adds the key for them. The port is bound to `127.0.0.1` (DI-1). `docker-compose.override.yml.example` and `Caddyfile.example` warn about this, and the Caddy example requires `basic_auth`. The README tells existing self-hosters to rotate `API_KEY` and delete `frontend/.env`. The local `.env` key on the audit machine was rotated.
+  - **How verified:**
+    - `vite build` in self-hosted and demo mode. Every file in both `dist/` trees (3 each) was searched for the real 64-character key, `VITE_API_KEY`, `DEMO_API_KEY`, `X-API-Key`, `API_KEY` and the old demo key `argus-public-demo-2026`: 0 hits.
+    - The dev server, run with the real key in its environment, served 21 modules (621 KB) with 0 hits. Its `import.meta.env` holds only Vite's built-ins.
+    - The files the running demo nginx container serves (4) also had 0 hits.
+    - A build with `VITE_API_KEY` set fails.
+    - Against a local echo server, proxied requests carried the real key (sha256 compared), and a client-supplied `X-API-Key` was overwritten.
+    - **Self-hosted browser run** (Chrome, `localhost:5173`): a Juice Shop scan completed with 15 findings and was viewed. With `XMLHttpRequest` instrumented, every API request was same-origin `/api/v1/...` and the only header the app set was `Accept`.
+    - **Demo browser run** (Caddy on loopback ports): the scan completed with 15 findings and no key. A non-Juice-Shop target returned `422`. `DELETE` returned `403` with or without the self-hosted key.
+    - Backend 158 passed; frontend 27 passed.
 
 **AS-2 [MEDIUM] `backend/app/scanners/utils.py:22-36` — The SSRF denylist misses non-global ranges, notably `100.64.0.0/10`.**
 - **Description:** `is_internal_ip` uses `is_private`/`is_link_local`/…, and Python does **not** count shared address space `100.64.0.0/10` as private. That range includes Alibaba Cloud's metadata service `100.100.100.200`, carrier-grade NAT (CGNAT) and Tailscale addresses.
@@ -253,6 +266,14 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
 - **Description:** Juice Shop is deliberately vulnerable, so anyone on the same network can attack it. On Linux, Docker-published ports bypass ufw/firewalld. Combined with AS-1 (the key is in the bundle), any network-adjacent person controls the scanner.
 - **How confirmed:** Read the Compose file. The README documents these ports without mentioning that they are bound to every interface.
 - **Fix:** Use `127.0.0.1:` for every published port (the README already says the tool is local-first). Never publish Juice Shop.
+- **Status (2026-12-06, AS-1/DI-1 pass): fixed** on this branch.
+  - **What changed.** The API is published on `127.0.0.1:8000` and the frontend on `127.0.0.1:5173`. Juice Shop, Postgres and Redis are not published: nothing on the host needs them, since the worker reaches Juice Shop on the Compose network. `docker-compose.override.yml.example` documents opt-in LAN and reverse-proxy exposure, with a warning that the frontend port grants full use of the app.
+  - **How verified** (the default stack brought up on its real default ports):
+    - **Host listening sockets** (`Get-NetTCPConnection -State Listen`, 65 sockets with owning process): Docker owns only loopback listeners (`127.0.0.1` on 5173 and 8000, plus other projects' 5678, 18080 and 18443). Nothing Docker-owned listens on `0.0.0.0` or `::`. The remaining wildcard listeners belong to Windows services and other host software, not Docker.
+    - **Inside the Docker VM:** `netstat` shows only `127.0.0.1:8000` and `127.0.0.1:5173`; nothing on 3000, 5432 or 6379.
+    - **From the host's LAN IP:** 5173, 8000, 3000, 5432 and 6379 all refused.
+    - **From loopback:** the frontend `200`; `/health` `200` with database and Redis connected; the API `401` without a key and `200` through the frontend proxy.
+    - The browser run under AS-1 used this stack.
 
 **DI-2 [MEDIUM] `backend/Dockerfile` (no `USER`), `docker-compose.yml:36-39, 57-60` — Every container runs as root, and the worker has a writable bind mount of the source tree.**
 - **Description:** The API and worker run as uid 0. In self-hosted mode the worker mounts `./backend:/app` read-write while running nmap and nuclei against hostile targets as root. A scanner exploit could therefore modify host source code. No `cap_drop`, `read_only` or `no-new-privileges` is set.

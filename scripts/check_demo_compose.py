@@ -16,4 +16,7 @@ assert all(not services[name].get("ports") for name in (
 assert services["api"]["environment"]["DEMO_MODE"] == "true"
 assert services["worker"]["environment"]["DEMO_MODE"] == "true"
 assert {p["published"] for p in services["caddy"]["ports"]} == {"80", "443"}
+# AS-1: no API key may be baked into the static demo build or sit in its container.
+assert not any("KEY" in k for k in services["frontend"]["build"].get("args", {}))
+assert "API_KEY" not in (services["frontend"].get("environment") or {})
 print("Demo Compose isolation verified")
