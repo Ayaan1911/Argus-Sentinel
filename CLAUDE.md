@@ -44,6 +44,9 @@ Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user 
 - Error handling in scanner wrappers should distinguish binary-not-found, timeout, non-zero exit, and malformed output as separate cases, not a single generic catch-all.
 - Reuse the existing `argus-intelligence/` JSON data for vulnerability/technology lookups rather than hardcoding new lookup tables inline.
 - The API key never goes in a `VITE_*` (or any other build-time) variable or build argument: Vite ships those to the browser. The browser calls same-origin `/api/v1`; self-hosted, the frontend container's nginx (`frontend/nginx/default.conf.template`, rendered at start by the image's envsubst step) proxies `/api/` and sets `X-API-Key` from its runtime `API_KEY` with `proxy_set_header`, which overwrites any key the browser sent. The container refuses to start if `API_KEY` is empty or unsafe (`frontend/nginx/05-require-api-key.sh`, `25-verify-rendered-config.sh`). `frontend/vite.config.js`'s proxy and `VITE_API_KEY` guard serve only the dev overlay. Demo mode requires no key (`dependencies/auth.py`). `scripts/check_frontend_image.py` checks all of this on a built image (CI runs it).
+- Python dependencies: edit `backend/requirements.in`, regenerate `requirements.txt` with the command in its header (hashes; the image installs with `--require-hashes`). Test-only packages go in `requirements-dev.txt`, never in the images. CI runs `pip-audit` on the lockfile.
+- The UI is served with a strict CSP (`frontend/nginx/security-headers.conf`: no inline script or style, nothing from another origin). Fonts are npm packages (`@fontsource/*`), not Google Fonts; don't add a third-party script, style or font URL without changing that policy on purpose.
+- All containers drop every capability and run as non-root where the image allows; the worker keeps only `NET_RAW`. The API mounts source read-only; `--reload` and a writable mount are in `docker-compose.dev.yml` only.
 - api and worker run as the image's unprivileged `argus` user with `cap_drop: [ALL]`. The worker adds back only `NET_RAW`, matching nmap's file capability; `NMAP_PRIVILEGED=1` makes nmap use it (without it nmap silently falls back to a connect scan). Don't add `no-new-privileges` to the worker: it blocks that file capability. Templates live in the image at `/opt/nuclei-templates` (no volume, so the pinned version is what runs).
 - **Nuclei passive scope. Argus only observes.** A template is excluded if its requests:
   - try to exploit;
@@ -76,7 +79,7 @@ Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user 
 docker compose up --build -d
 docker compose down
 
-# Backend tests
+# Backend tests (pip install -r backend/requirements-dev.txt first)
 cd backend && pytest
 
 # Backend, running outside Docker for iteration

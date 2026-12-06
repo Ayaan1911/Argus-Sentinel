@@ -2,6 +2,89 @@
 
 Scope: full repository at `main` = `2f6811c`, all 17 remote branches (history checks), the GitHub repository `Ayaan1911/Argus-Sentinel`, and a live, isolated, loopback-only copy of the self-hosted stack built from the current tree. This pass **only reports**. Nothing was fixed.
 
+## Status summary (2026-12-07)
+
+43 entries: the 39 numbered findings, AS-16 and DH-1 (added by later passes) and 2 unnumbered problems that later passes found and fixed. **34 fixed, 1 fixed by side effect, 7 open, 1 accepted risk.** Of the 41 numbered findings, 33 are fixed (or fixed by side effect), 7 are open and 1 is accepted. Commits are on branch `audit/security-2026-12-06`; each status block below says how its fix was verified.
+
+| ID | Severity | Finding | Status | Where fixed, or why not |
+|---|---|---|---|---|
+| AS-1 | HIGH | API key shipped to every browser | **fixed** | `8c28586`, `e878293`; status block (production build re-verified 2026-12-07) |
+| AS-2 | MEDIUM | SSRF denylist misses non-global ranges | **fixed** | `68c6da8` |
+| AS-3 | MEDIUM | DNS rebinding between validation and scan | **open** | Scan-time re-checks fixed in `68c6da8`; a scanner's own lookup after the last check is still open. Needs a decision (D1) |
+| AS-4 | MEDIUM | Unsafe `learning_resources` links | **fixed** | `68c6da8` |
+| AS-5 | MEDIUM | API docs unauthenticated | **fixed** | `68c6da8` |
+| AS-6 | MEDIUM | Placeholder credentials accepted | **fixed** | `11fd53c` |
+| AS-7 | MEDIUM | nmap hostnames as options | **fixed** | `11fd53c` |
+| AS-8 | MEDIUM | SSRF validator on reads, old scans 500 | **fixed** | `68c6da8` |
+| AS-9 | MEDIUM | No security headers | **fixed** | `8cc7188`, `11fd53c`, Caddy examples |
+| AS-10 | LOW | Rate limiting only on `POST /scans/` | **fixed** | `11fd53c` for reads; failed-auth throttling accepted (status block) |
+| AS-11 | LOW | SQL echo logs parameters | **fixed** | `11fd53c` |
+| AS-12 | LOW | `/health` reveals detail | **fixed** | `11fd53c` |
+| AS-13 | LOW | Malformed UUID returns 500 | **fixed** | `11fd53c` |
+| AS-14 | LOW | `audience` free-form | **fixed** | `11fd53c` |
+| AS-15 | LOW | nmap XML parsed with stdlib | **fixed** | `11fd53c` |
+| SC-1 | HIGH | Outdated scanner binaries | **fixed** | `7f64ae1` |
+| SC-2 | MEDIUM | Downloads without integrity checks | **fixed** | `7f64ae1` |
+| SC-3 | MEDIUM | Python dependencies unpinned | **fixed** | `ec82368` |
+| SC-4 | MEDIUM | Base image OS-package findings | **fixed** | `7f64ae1`, `ec82368`; 0 CRITICAL, 104 HIGH reported by CI, not gated |
+| SC-5 | LOW | pytest CVE shipped in the image | **fixed** | `ec82368` |
+| SC-6 | LOW | Actions not pinned by SHA | **fixed** | `ec82368` |
+| SC-7 | LOW | Frontend image used `npm install` | **fixed by side effect** | `e878293` rewrote `frontend/Dockerfile` with `npm ci`; verified by reading it and by CI building it from the lockfile |
+| DI-1 | HIGH | Ports published on all interfaces | **fixed** | `8c28586`; re-checked on the production frontend 2026-12-07 |
+| DI-2 | MEDIUM | Containers run as root, writable source mount | **fixed** | `7f64ae1`, `8cc6c45`; the worker's missing `no-new-privileges` is an accepted trade-off (nmap needs its file capability) |
+| DI-3 | MEDIUM | Redis unauthenticated, Postgres `postgres/postgres`, target on the same network | **open** | Needs a decision (D2) |
+| DI-4 | MEDIUM | Dev servers as default runtime | **fixed** | `e878293` (frontend), `8cc6c45` (API) |
+| DI-5 | LOW | Two schema authorities | **fixed** | `11fd53c` |
+| DI-6 | LOW | `SECRET_KEY` unused | **fixed** | `11fd53c` (documented) |
+| RH-1 | MEDIUM | No branch protection on `main` | **open** | Repository setting; owner action (see 'Owner actions') |
+| RH-2 | MEDIUM | Dependabot alerts off, no code scanning | **open** | `.github/dependabot.yml` added in `ec82368`; the alert and CodeQL settings are the owner's |
+| RH-3 | MEDIUM | No `SECURITY.md` | **fixed** | `ec82368`; private vulnerability reporting must be switched on by the owner |
+| RH-4 | LOW | `.env` once committed (defaults only) | **accepted risk** | No real secret was ever committed; gitleaks over 129 commits found nothing on 2026-12-07. Removing `frontend/node_modules` from history is cosmetic and needs a force-push |
+| RH-5 | LOW | Docs overstate security and accuracy | **fixed** | Headline claims and test counts corrected in `e878293` and this pass; `docs/BASELINE.md` and `docs/METRICS.md` are dated records of another branch and are left as written |
+| CL-1 | HIGH | Nuclei severity read from the wrong field | **fixed** | `a4a3d82` |
+| CL-2 | MEDIUM | Four vulnerability modifiers are dead code | **open** | Needs a decision (D3) |
+| CL-3 | MEDIUM | Confidence effectively constant | **open** | Library-bonus half fixed in `11fd53c`; the evidence signals are produced by nothing (D3) |
+| CL-4 | LOW | `rstrip` used as suffix removal | **fixed** | `11fd53c` |
+| CL-5 | LOW | `strip_ansi` regex broken | **fixed** | `11fd53c` |
+| CL-6 | LOW | Combined risk computed twice | **open** | Maintainability only, no security effect; the two agree today. Not changed: a refactor of the summary endpoint is not clearly low-risk |
+| AS-16 | HIGH | Nuclei sent active attack payloads (added later) | **fixed** | `d3de038`, `5ae5853`, `82fb7ef`, `81ad5df`, `d4611b3` |
+| DH-1 | MEDIUM | Findings stored target content (added later) | **fixed** | `d4611b3` |
+| (unnumbered) | MEDIUM | Library mismapping from generic Nuclei tags (found in the SC-1 pass) | **fixed** | `7f64ae1` |
+| (unnumbered) | MEDIUM | Nuclei host-error skipping ended scans early (found in the follow-up pass) | **fixed** | `5ae5853` (`-nmhe`) |
+
+**Open (needs a decision or the owner):**
+- AS-3 and DI-3: network and DNS-rebinding design (D1, D2 below).
+- CL-2 and CL-3 (evidence half): the scoring signals nothing produces (D3).
+- CL-6: duplicated combined-risk calculation (maintainability).
+- RH-1 and RH-2: repository settings only the owner can change.
+
+**Accepted:**
+- RH-4: history contains no real secret.
+- Worker without `no-new-privileges` (DI-2 residual).
+- Failed-authentication attempts are not throttled (AS-10 residual).
+- Worker and Juice Shop root filesystems stay writable (DI-2 residual).
+- 104 HIGH OS-package advisories in the api/worker image are reported by CI, not gated (SC-4).
+
+**Decisions needed**
+
+*D1. AS-3, scanners re-resolving a name after our last check.* Each scanner resolves the name itself once more, so a name that rebinds to a private or metadata address inside that window is not caught. Blocking it at the network layer is the fix, and nothing is built yet. Options, as tested on 2026-12-07:
+1. **Firewall sidecar sharing the worker's network namespace.** A small container with `NET_ADMIN` and `iptables` sets rejects for 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, loopback and multicast (plus the Docker gateway address), allows the Compose subnet and the internet; the worker joins it with `network_mode: service:<sidecar>` and keeps only `NET_RAW`. Tested with two throwaway containers: the worker (`CapEff` = `NET_RAW` only) could not change the rules ("Permission denied"), traffic to 169.254.169.254, 10.x, 192.168.x and the gateway was refused, the sibling container and an internet host stayed reachable, and the sibling's name resolved. Cost: one more privileged-but-idle container (`NET_ADMIN`), IPv6 rules to add, the worker must be recreated whenever the sidecar is, rules are enforced on addresses not names (which is the point), and behaviour on Docker Desktop versus Linux hosts needs one check each. It also leaves `nmap` unchanged. The Compose subnet is allowed, so the worker can still reach the other stack containers (it can today).
+2. **Egress proxy.** The worker reaches the internet only through a filtering proxy that checks the resolved address at connect time. `httpx`, `nuclei` and `subfinder` can use a proxy; `nmap` cannot, so port scanning would bypass it or need a separate path. Cost: a new component, per-tool proxy flags, and the nmap gap, which is the larger scan surface.
+3. **Separate Docker networks.** An `internal: true` network gives the worker Redis, Postgres and Juice Shop, and a second network gives it the internet. This does not block anything by itself: the worker is on both, and Docker has no per-destination rule between them. It only helps combined with option 1 or 2, or for the demo (where it is already used).
+4. **Host firewall (Linux `DOCKER-USER` chain).** The same rules, outside Compose. No new container; Linux hosts only, manual, and not available inside Docker Desktop's VM.
+5. **Pin the address and pass an IP to the scanners.** Resolve once and hand the scanner the address. Closes the window at the source but changes what the scanners send (Host header, TLS SNI, how names are reported), which needs its own pass over every scanner and the passive-scope check.
+6. **Accept.** The exposure needs a hostile authoritative DNS server for a domain the operator chose to scan, answering public then private within one scan, and lets a scan reach an internal address from the operator's own machine. The tool is documented as for authorized targets.
+
+Recommendation: option 1, then re-run the passive-scope check and one real scan. Not implemented.
+
+*D2. DI-3, credentials and target isolation.* Redis has no password and Postgres uses `postgres/postgres`, on one network with Juice Shop. Options: (a) generate a Redis password and a Postgres password in `scripts/setup.sh` and require them in Compose, as `API_KEY` is. Cost: existing installs must add them, and an existing Postgres volume keeps its old password until `ALTER USER` is run, so the upgrade needs a documented step; (b) only put Juice Shop on its own network that the worker joins: no credential change and no migration, but the demo overlay's network merge has to be re-verified (`check_demo_compose.py` covers it); (c) both. Recommendation: (b) now, (a) with an upgrade note when you want it.
+
+*D3. CL-2, CL-3.* Four vulnerability modifiers (`publicly_exploitable`, `authentication_required`, `affects_multiple_targets`, `mitigating_control_present`) and five confidence evidence inputs are read by the engines and produced by no scanner. Options: delete them (no change to any score; the README and tests that mention them go too), or derive them from Nuclei and library data (changes scores, needs its own validation scan set). Recommendation: delete now, add back one by one when a scanner produces it.
+
+**Owner actions (repository settings, not changed by this pass):** protect `main` with required `backend`, `frontend` and `images` checks and no force-push (RH-1); enable Dependabot alerts and security updates, CodeQL, and private vulnerability reporting (RH-2, RH-3); optionally require actions to be pinned by SHA.
+
+---
+
 ## Executive summary
 
 **No. In its current state this project should not be called "secure" on a resume, and the self-hosted mode is not safe to run on a reachable host.** The public **demo-mode target lock holds up**. Every demo code path re-checked in this pass permits only `juice-shop`, and the worker has no outbound network. The scanner subprocess layer is free of shell injection, and the git history contains no real secrets.
@@ -12,7 +95,7 @@ Three things stand between "careful demo" and "secure tool":
 2. **The headline feature, risk scoring, mis-scores every Nuclei vulnerability.** The reasoning engine reads `severity` from the top level of the record, but Nuclei puts it in `info.severity`. Every Nuclei finding (critical, high or low) is stored as **1.0 / informational** with confidence **1.0 / "confirmed"**. This was confirmed against the real parser and a real scan. A test fixture hides the bug by adding a top-level `severity` key that real Nuclei output never has.
 3. **The bundled scanner binaries are 2024-era builds.** They are compiled with Go 1.21 and 1.22 and parse attacker-controlled HTTP, TLS and DNS responses by design. Trivy reports 53 (httpx), 73 (nuclei) and 57 (subfinder) HIGH/CRITICAL issues, including CRITICAL Go `crypto/tls` CVE-2025-68121. The containers also run as root.
 
-**Totals: 39 findings — 0 CRITICAL, 4 HIGH (AS-1, SC-1, DI-1, CL-1), 19 MEDIUM, 16 LOW.** A follow-up pass found one more HIGH that this report missed: AS-16, Nuclei sending active attack payloads. It is now fixed; see "Correction" below. **Status update, later passes on this branch:** CL-1, AS-1, DI-1, SC-1, SC-2 and DI-2 are fixed; a fourth pass fixed AS-2, AS-4, AS-5 and AS-8 and the scan-time part of AS-3 (rebinding inside a scanner's own lookup is still open); see each finding's Status line. A third pass found and fixed DH-1 (MEDIUM): findings stored and served content taken from targets.
+**Current status is in the table above.** Original totals: 39 findings — 0 CRITICAL, 4 HIGH (AS-1, SC-1, DI-1, CL-1), 19 MEDIUM, 16 LOW.** A follow-up pass found one more HIGH that this report missed: AS-16, Nuclei sending active attack payloads. It is now fixed; see "Correction" below. **Status update, later passes on this branch:** CL-1, AS-1, DI-1, SC-1, SC-2 and DI-2 are fixed; a fourth pass fixed AS-2, AS-4, AS-5 and AS-8 and the scan-time part of AS-3 (rebinding inside a scanner's own lookup is still open); see each finding's Status line. A third pass found and fixed DH-1 (MEDIUM): findings stored and served content taken from targets.
 
 The SC-1 pass also fixed intelligence-library mismapping that this report did not list. `processor.py` scored Nuclei findings on generic tags (`exposure`, `config`, `misconfig`), with ties broken by load order. Of the 3,183 loaded templates:
 - 1,178 got directory-listing guidance;
@@ -266,6 +349,7 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
   - **Demo allowlist.** Same gap in principle, none in practice. Demo mode accepts the name `juice-shop` and nothing else, and never resolves it (the bundled target is meant to be internal), so a repointed `juice-shop` name would not be caught by address. It cannot be reached through a subdomain, because `_in_scope_name` requires an exact match for that root. The demo worker has no outbound route. The `DEMO_MODE` branch in `_scope_reason` still resolves and screens any other demo target, should one ever be added. **Accepted risk (2026-12-07):** the allowlist stays as the name `juice-shop`. Reasons: the demo worker is attached only to the `internal: true` network and has no outbound route, and the name resolves only through Docker's embedded DNS to the bundled container, so there is nothing to repoint it at.
   - **Still open.** Each scanner resolves the name once more itself after the last check, so a rebind inside that window is not caught. Closing it needs IP pinning or a worker egress firewall; the `ponytail:` comment in `validate_scan_target` says so.
   - **How verified.** `tests/test_target_validation.py`: a pipeline run with the four scanners mocked and a resolver giving 169.254.169.254, a CGNAT address, a mixed record set, NXDOMAIN and an out-of-scope name. None reaches httpx, nmap or nuclei, and the drop counts and reasons are exact. A host that is public when queued and flips to 169.254.169.254 while httpx runs is gone before nmap and nuclei and counted. `_screen` called twice around a DNS change drops on the second call, so nothing is cached. A root that now resolves internal fails the scan. A clean run records no `dropped` key. No scan was run.
+- **Open (2026-12-07):** the remaining window is described, with six options and a tested feasibility check for the recommended one, under decision D1 in the status summary at the top.
 
 **AS-4 [MEDIUM] `frontend/src/pages/FindingDetail.jsx:137`, `ScanDetail.jsx:447`, `Intelligence.jsx:132`; `argus-intelligence/schema.json:44-46` — Possible stored XSS via intelligence `learning_resources` links.**
 - **Description:** Library URLs are rendered as `<a href={res}>`. React 18.3.1 (the locked version) only warns on `javascript:` URLs; it does not block them. The schema's `"format": "uri"` is not actually enforced: `jsonschema.FormatChecker()` has no `uri` checker unless `rfc3987` is installed, and it isn't. A merged library contribution with `javascript:…` would therefore run script, on click, in the origin that holds the API key.
@@ -289,6 +373,7 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
 - **Description:** If `.env` is missing or copied by hand (DEMO_DEPLOYMENT.md step 1 tells operators to copy `.env.example`), the API accepts `change-me-in-production` or the published placeholder `generate-a-long-random-value-here` as a valid key. Nothing checks this at startup.
 - **How confirmed:** Read the code. Setting values are used directly, with no validator.
 - **Fix:** Refuse to start when `active_api_key` is a known placeholder or shorter than 32 characters.
+- **Status (2026-12-07, fifth pass): fixed** in `11fd53c`. `Settings.require_real_api_key()` runs when the API starts (not at import, so the validator and check scripts that import the config still run): it refuses an empty key, both published placeholders and anything under 32 characters. The public demo is exempt, since it needs no key. **Verified:** `tests/test_hardening.py` covers each placeholder, a 31-character key, a real key and demo mode; the test suite's own key was lengthened to pass it.
 
 **AS-7 [MEDIUM] `backend/app/scanners/nmap.py:76-79`, `backend/app/scanners/utils.py:11-19` — Nmap receives hostnames as positional argv with no `--` terminator and no hostname-syntax validation.**
 - **Description:** A scan-derived subdomain such as `--script=http-title.example.com` survives `normalize_target`, passes the in-scope suffix check, and reaches nmap as an **option**. The only current barrier is that glibc's `getaddrinfo` refuses names beginning with `-`, which happens to make `_check_scope` reject them. That is accidental protection, not a design guarantee.
@@ -297,6 +382,7 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
   - Inside the real Linux worker, dnspython resolved `-abc.8.8.8.8.nip.io` → `8.8.8.8`, but `socket.getaddrinfo` refused it.
   - So the path is open in code and currently blocked by libc behaviour. subfinder (`-d`), nuclei (`-u`) and httpx (stdin) are not affected.
 - **Fix:** Validate RFC 1123 hostname or IP syntax in `normalize_target`/`validate_scan_target`, and put `--` before the target list in the nmap argv.
+- **Status (2026-12-07, fifth pass): fixed** in `11fd53c`. `blocked_address()`, which every target and every discovered name already passes through, now rejects any name that is not RFC 1123-shaped (labels of letters, digits, `-` and `_`, no leading or trailing hyphen, at most 63 characters per label and 253 in all), with reason `invalid` and before any DNS lookup. nmap's argv also puts `--` before the targets. **Verified:** tests for `--script=http-title.example.com`, `-abc.example.com` and `a..b.com` (no resolver call is made), an argv test (`--` is the one before the first target), and the real scan on 2026-12-07, in which nmap ran with the new argv and returned its one finding.
 
 **AS-8 [MEDIUM] `backend/app/schemas/scan.py:75,89` — The SSRF validator also runs on reads, which makes old scans return 500.**
 - **Description:** `ScanRead` inherits `ScanBase`'s target validator, so every `GET /scans/{id}` (and every `POST` that returns an existing scan) performs a live DNS lookup from the API. When a scanned domain expires or starts resolving to a private IP, its scan can no longer be fetched (500).
@@ -313,31 +399,38 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
 - **Description:** The API, the demo nginx and Caddy set no CSP, `X-Content-Type-Options`, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy` or HSTS. The UI also loads Google Fonts from a third party, which matters for a future CSP and for privacy.
 - **How confirmed:** Live API response headers were only `server: uvicorn`, `content-type`, `content-length` and `vary`. Configs were read in full.
 - **Fix:** Add a `header` block in Caddy (HSTS, CSP `default-src 'self'`, `nosniff`, `frame-ancestors 'none'`, a Referrer-Policy) and self-host the fonts.
+- **Status (2026-12-07, fifth pass): fixed** in `8cc7188` (UI), `11fd53c` (API) and the Caddy examples. Both frontend images send `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` (no `unsafe-inline`), `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` and `Cross-Origin-Opener/Resource-Policy`. The API sends nosniff, frame, referrer and `default-src 'none'` CSP headers. Caddy adds HSTS. The fonts are now npm packages (`@fontsource/*`), so the page loads nothing from another origin. **Verified:** `scripts/check_frontend_image.py` asserts the headers on both images (CI); in Chrome on the production build, six routes (landing, dashboard, new scan, a scan, a finding, the library) produced 0 CSP violations and 0 third-party requests, 7 font files loaded from the same origin, and a negative control (injecting an inline script and an inline `style` attribute) was blocked by `script-src-elem` and `style-src-attr`. React sets its styles through the CSSOM, which the policy does not restrict.
 
 **AS-10 [LOW] `backend/app/routers/*` — Rate limiting covers only `POST /scans/`.**
 - **Description:** Every GET (dashboard aggregates, 500-row pages, full library dumps) is unlimited, and in demo mode those are public. Failed authentication is not throttled either; with 256-bit keys, brute force is not practical.
 - **How confirmed:** Live: requests 1–5 → 200 and request 6 → 429; seven requests with wrong keys returned 401 every time.
 - **Fix:** Add a default limit for every route (`default_limits`) and a Caddy-level limit in front of the demo.
+- **Status (2026-12-07, fifth pass): fixed for reads; failed-authentication throttling accepted** (`11fd53c`). Every route, including `/health`, now has a default limit through a router dependency on the limiter's own storage: 1,200 a minute per key self-hosted, 300 a minute per address in the demo; the scan page polls about 20 times a minute. (slowapi's `default_limits` and middleware find no handler for routes added with `include_router` and silently skip them, which was found while testing.) The stricter 5 and 3 a minute on `POST /scans/` remain. **Verified:** a test sends 1,205 requests: the first 1,200 are 422 and the last 5 are 429. **Accepted:** the bucket is keyed by the key sent, so rotating wrong keys is not throttled; at 256 bits that is not practical. **Not done:** a Caddy-level limit, which needs a module that is not in the stock image.
 
 **AS-11 [LOW] `backend/app/database.py:6` — `echo=True` logs every SQL statement and its bound parameters (targets, IDs) at INFO.**
 - **How confirmed:** 78 statement log lines in the API container during a few minutes of use.
 - **Fix:** Turn echo off, or make it configurable.
+- **Status (2026-12-07, fifth pass): fixed** in `11fd53c`. Both engines are created without echo and with `hide_parameters=True`, so neither the log nor a database error carries bound parameters (targets, stored scanner output). **Verified:** after a full scan the api and worker logs hold 0 SQL lines; a test checks the engine definitions.
 
 **AS-12 [LOW] `backend/app/main.py:104-137` — `/health` is unauthenticated and reports DB and Redis connectivity plus library counts.** In demo mode Caddy routes it publicly.
 - **How confirmed:** Live response.
 - **Fix:** Return only `{"status":"ok"}` publicly and keep the detail behind auth.
+- **Status (2026-12-07, fifth pass): fixed** in `11fd53c`. `/health` still checks the database and Redis, and answers only `{"status": "ok"}` or `"degraded"` (and is rate limited). No versions, counts or component names. **Verified:** test asserts the body's only key is `status`; the demo stack through Caddy returned `{"status":"ok"}`.
 
 **AS-13 [LOW] `backend/app/routers/scans.py:228-235` and similar handlers — Malformed UUID path parameters return 500 instead of 422.**
 - **How confirmed:** `GET /api/v1/scans/not-a-uuid` → `500 internal_error`.
 - **Fix:** Type the path parameters as `uuid.UUID`.
+- **Status (2026-12-07, fifth pass): fixed** in `11fd53c`. Every `scan_id`, `finding_id` and `compare_to` is a `uuid.UUID`. **Verified:** 7 GET routes and `DELETE` return 422 `validation_error` for `not-a-uuid`; a well-formed unknown id is still 404 (`tests/test_api_hardening.py`, real Postgres).
 
 **AS-14 [LOW] `backend/app/schemas/scan.py:71` — `audience` is an unvalidated free-form string that is stored and passed to the worker.**
 - **How confirmed:** Read the code.
 - **Fix:** Restrict it to a `Literal[...]` of the five personas.
+- **Status (2026-12-07, fifth pass): fixed** in `11fd53c`. `ScanCreate.audience` is a `Literal` of the five personas the UI sends. `ScanRead` keeps `str`, so scans stored earlier still read. **Verified:** `x`, `<script>`, `Student`, a 5,000-character string and `""` are 422; each persona is accepted.
 
 **AS-15 [LOW] `backend/app/scanners/nmap.py:91` — Nmap XML is parsed with stdlib `xml.etree` (Bandit B314).** The input is produced locally by nmap, so risk is low.
 - **How confirmed:** Bandit run.
 - **Fix:** Use `defusedxml`.
+- **Status (2026-12-07, fifth pass): fixed** in `11fd53c`. nmap's XML is parsed with `defusedxml`, and a rejected document (entities, DTD tricks) fails the stage with `failed to parse XML output`. **Verified:** a test feeds an entity-expansion document and gets no findings and that stage status; the existing parser tests and the real scan pass.
 
 ### 2. Supply Chain
 
@@ -414,6 +507,7 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
   - Generate a hashed lockfile with `pip-compile --generate-hashes` or `uv lock`.
   - Split runtime and dev requirements.
   - Add `pip-audit` to CI.
+- **Status (2026-12-07, fifth pass): fixed** in `ec82368`. `requirements.txt` is generated from `requirements.in` (the resolution pinned to the versions the image already had, so nothing moved) with hashes for every package, and the image installs with `--require-hashes`. `pytest`, `httpx2`, coverage and ruff are in `requirements-dev.txt`, which no image installs. CI runs `pip-audit` on the lockfile. **Verified:** the image builds with `--require-hashes`; `pip-audit` reports no known vulnerabilities; `pip list` in the image shows no pytest or httpx2; the 404-test suite passes.
 
 **SC-4 [MEDIUM] Base image `python:3.11-slim` (Debian 13.8) — 85 HIGH + 1 CRITICAL OS-package findings.**
 - **Description:**
@@ -426,19 +520,23 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
   - Use a multi-stage build that downloads in a builder stage and copies only the binaries.
   - Run `apt-get upgrade`, or rebuild with `--pull --no-cache` on a schedule.
   - Pin the base image by digest.
+- **Status (2026-12-07, fifth pass): fixed, with a residual that is reported, not gated.** Since `7f64ae1` the runtime stage carries none of `git`, `curl`, `wget`, `unzip`, `ssh` or a compiler (checked in the image on 2026-12-07), and `apt-get upgrade` runs in it; `ec82368` pins the three `python:3.11-slim` stages by digest, with Dependabot's docker ecosystem proposing updates. **Trivy (pinned 0.77.0, 2026-12-07):** api and worker image 0 CRITICAL, 104 HIGH (unchanged from the last pass; Debian packages awaiting upstream fixes); frontend images 0 findings at any severity. The CI gate fails on CRITICAL only.
 
 **SC-5 [LOW] `backend/requirements.txt:15` — `pytest==8.2.1` has CVE-2025-71176 (PYSEC-2026-1845 / GHSA-6w46-j5rx-g56g).**
 - **Description:** The fix is in 9.0.3. The issue is predictable `/tmp/pytest-of-{user}` directories, which allows a local denial of service or privilege escalation. Because test dependencies ship in the production image, it is present in the deployed container.
 - **How confirmed:** `pip-audit` against both `requirements.txt` and the exact `pip freeze` of the built image. This was the only Python finding.
 - **Fix:** Upgrade to 9.0.3 or later and move it to dev requirements.
+- **Status (2026-12-07, fifth pass): fixed** in `ec82368`: pytest is no longer in the image (it is in `requirements-dev.txt` as `>=9.0.3`). **Verified:** `pip list` inside the image.
 
 **SC-6 [LOW] `.github/workflows/ci.yml:12-13,52-53` — Actions are referenced by mutable tags (`@v7`), not commit SHAs.**
 - **Description:** Repo settings allow all actions and do not require SHA pinning. CI has no Python or container vulnerability gate (only `npm audit`).
 - **How confirmed:** Read the workflow; `GET repos/.../actions/permissions`.
 - **Fix:** Pin actions by SHA and add `pip-audit` and Trivy jobs.
+- **Status (2026-12-07, fifth pass): fixed** in `ec82368`. All three actions are pinned by commit SHA with the tag in a comment, the workflow's `permissions` are `contents: read`, checkout does not persist credentials, Trivy (since `82fb7ef`) and now `pip-audit` run in CI, and Dependabot's `github-actions` ecosystem proposes SHA updates. The repository's own setting that would *require* SHA pinning is the owner's (RH-1).
 
 **SC-7 [LOW] `frontend/Dockerfile:4` — The self-hosted frontend image uses `npm install` instead of `npm ci`,** so the lockfile is not enforced there. The demo Dockerfile and CI correctly use `npm ci`.
 - **How confirmed:** Read the Dockerfile.
+- **Status (2026-12-07): fixed by side effect.** `frontend/Dockerfile` was rewritten in `e878293` (static build behind unprivileged nginx) and uses `npm ci`, as does `Dockerfile.demo`. **Verified:** read both files; CI builds both images from the lockfile (a local Docker build failed on a drifted lockfile once during this pass, which shows the lockfile is enforced).
 
 ### 3. Docker / Infrastructure
 
@@ -489,24 +587,29 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
     The alternative, a connect scan without raw sockets, would lose SYN scanning. Recorded as accepted, not as an open finding.
   - The API's own bind mount stays writable, for `uvicorn --reload` in development; the API runs no scanners.
   - Postgres, Redis and Juice Shop containers were not changed.
+- **Further hardening (2026-12-07, fifth pass, `8cc6c45`):** the API's source mount is read-only. db, redis, api and juice-shop also drop all capabilities and set `no-new-privileges`; db and redis run as their own users from the start and, with the API and frontend, have read-only root filesystems; every service has memory and pid limits. **Not done, by design:** the worker's root filesystem stays writable (nuclei and nmap write under the user's home, and nuclei's default-exclusions file lives there, so a tmpfs would hide it), and Juice Shop's stays writable (not tested read-only). **Verified:** `docker inspect` on all six containers; the stack ran two real scans; the worker peaked at 862 MiB and 47 processes under limits of 3 GiB and 2,048.
 
 **DI-3 [MEDIUM] `docker-compose.yml:5-6, 16-22` — Redis has no authentication and Postgres uses `postgres/postgres`, on the same network as Juice Shop.**
 - **Description:** This applies to both the self-hosted default network and the demo's `private` network. Juice Shop is a deliberately vulnerable app with SSRF-style challenges. Anything that can talk to Redis can enqueue Celery tasks or tamper with results. `run_scan` re-validates targets, which limits the impact.
 - **How confirmed:** Read the Compose files.
 - **Fix:** Set Redis `requirepass` and a real Postgres password from `.env`, and put the target on its own network that only the worker joins.
+- **Open (2026-12-07):** needs a decision (D2 in the status summary): credentials in `setup.sh` (an upgrade step for existing Postgres volumes) and/or putting the target on its own network. Nothing changed. Redis and Postgres are not published to the host (DI-1), which limits who can reach them.
 
 **DI-4 [MEDIUM] `backend/start.sh:5`, `frontend/Dockerfile:7` — Development servers are the default runtime.**
 - **Description:** The self-hosted API runs `uvicorn --reload` and the frontend runs `vite` (dev server). The demo overlay correctly overrides both.
 - **How confirmed:** Read the files.
 - **Fix:** Make production commands the default and move reload or dev mode into the override example.
+- **Status (2026-12-07, fifth pass): fixed.** The frontend half went with `e878293` (static nginx). `8cc6c45` removes `--reload` from `start.sh` (it is `UVICORN_ARGS`, empty by default) and mounts the API's source read-only; reload and a writable mount are in `docker-compose.dev.yml`. **Verified:** `docker compose config` shows the default api mounts read-only with no `UVICORN_ARGS`, and the dev overlay shows `--reload` with writable mounts; the default stack ran two real scans.
 
 **DI-5 [LOW] `backend/app/main.py:24-28` + Alembic — Two schema authorities.** `create_all` at API startup can create tables that Alembic then believes it owns. Notes record this already caused a real migration problem in the past.
 - **How confirmed:** Read the code.
 - **Fix:** Remove `init_db()` and rely on Alembic only.
+- **Status (2026-12-07, fifth pass): fixed** in `11fd53c`. `init_db()` and its `create_all` are removed; the schema comes from Alembic only (`start.sh` and the demo command both run `alembic upgrade head` first). **Verified:** the stack started on the existing database, the demo started on an empty one, and `tests/test_legacy_upgrade.py` and the full suite pass.
 
 **DI-6 [LOW] `backend/app/config.py:6` — `SECRET_KEY` is generated and documented but never used.**
 - **How confirmed:** grep.
 - **Fix:** Remove it, or document why it exists.
+- **Status (2026-12-07, fifth pass): fixed by documenting** (`11fd53c`). `SECRET_KEY` stays in the settings so existing `.env` files, which `scripts/setup.sh` fills in, keep loading; the comment says nothing reads it and that both should be removed together.
 
 ### 4. Repo Hygiene (GitHub)
 
@@ -514,15 +617,18 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
 - **Description:** Force pushes and unreviewed, CI-failing pushes to `main` are possible.
 - **How confirmed:** `GET repos/Ayaan1911/Argus-Sentinel/branches/main/protection` → 404 "Branch not protected"; `GET …/rulesets` → `[]`.
 - **Fix:** Protect `main`: require PRs, require the `backend` and `frontend` checks, block force-push and deletion.
+- **Open (2026-12-07):** repository setting; see 'Owner actions' in the status summary.
 
 **RH-2 [MEDIUM] Dependabot alerts and security updates are disabled, and there is no code scanning.**
 - **How confirmed:** `GET …/dependabot/alerts` → 403 "Dependabot alerts are disabled"; `security_and_analysis.dependabot_security_updates = disabled`; `GET …/code-scanning/alerts` → 404 "no analysis found".
 - **Fix:** Enable Dependabot alerts and updates (pip, npm, docker, github-actions) and CodeQL.
+- **Status (2026-12-07, fifth pass): partly fixed.** `.github/dependabot.yml` (`ec82368`) configures weekly version updates for pip, npm, docker (both Dockerfiles) and actions. **Open, owner action:** the repository settings for Dependabot alerts and security updates (still `disabled` per the API on 2026-12-07) and CodeQL code scanning; they are repository settings, not files.
 
 **RH-3 [MEDIUM] No `SECURITY.md` / security policy.**
 - **Description:** This is a public security tool that invites outside contributions (including data that is rendered as links, per AS-4), with no private disclosure channel.
 - **How confirmed:** The file is absent and `securityPolicyUrl` is empty.
 - **Fix:** Add a `SECURITY.md` with a private reporting route (GitHub private vulnerability reporting), supported versions and response expectations.
+- **Status (2026-12-07, fifth pass): fixed in the repository, setting still owner's.** `SECURITY.md` (`ec82368`) gives the reporting route, supported versions, response targets and scope. It points to GitHub private vulnerability reporting, which the API reports as `enabled: false`; until the owner turns it on, the page's route does not work.
 
 **RH-4 [LOW] Git history — A `.env` was committed in `7b480e2` (2026-06-08) and removed in `a96cc46` (2026-09-09).**
 - **Description:** Values were checked in masked form only. It contained **only defaults and placeholders** (`postgres:postgres` DSN, `redis://redis:6379/0`, `SECRET_KEY=change-me-in-production`, `ENVIRONMENT=development`). Gitleaks over **all branches** (105 commits scanned, about 108 MB): **no leaks**. GitHub secret scanning: enabled, push protection enabled, 0 alerts.
@@ -554,20 +660,24 @@ Format: `ID [SEVERITY] path:line — description — how confirmed — suggested
 - **Description:** `publicly_exploitable`, `authentication_required`, `affects_multiple_targets` and `mitigating_control_present` are never produced by any scanner or the processor.
 - **How confirmed:** grep across `backend/app` and `tests`: the only producer is `tests/test_reasoning.py`.
 - **Fix:** Derive them from Nuclei and intelligence data, or delete them and stop describing them in the README.
+- **Open (2026-12-07):** delete or derive the signals (D3 in the status summary). Nothing changed.
 
 **CL-3 [MEDIUM] `backend/app/engines/confidence.py:33-44`, `backend/app/scanners/processor.py:98-102` — Confidence is effectively constant.**
 - **Description:** None of the evidence inputs (`corroborating_items`, `banner_confirmed`, `version_confirmed`, `multiple_probes`, `attack_pattern`) is produced by any scanner. The library-match bonus (+0.10) fires every time, because the processor replaces `None` with `{}` before calling the engine, which checks `is not None`. Every Nuclei finding is therefore 1.0 / "confirmed", including findings with no library match.
 - **How confirmed:** The live Juice Shop scan stored confidence 1.0 on three Nuclei findings whose `technical_impact` is "Unknown" (no match). Direct processor run: an unmatched critical finding → confidence 1.0.
 - **Fix:** Pass `None` when there is no match, and either produce the evidence signals or remove them.
+- **Status (2026-12-07, fifth pass): partly fixed** (`11fd53c`). An unmatched finding is now scored with no library entry (`None`, not `{}`), so it no longer gets the +0.10 library bonus. **Verified:** a test (unmatched Nuclei finding: 0.90, not 1.0) and the real scan on 2026-12-07: 15 findings and 13 Nuclei matches with the same severities and scores as the last scan; confidence dropped from 1.0 to 0.9 on exactly the three unmatched Nuclei findings. **Still open:** the evidence inputs (`corroborating_items`, `banner_confirmed`, `version_confirmed`, `multiple_probes`, `attack_pattern`) are produced by no scanner. Deriving them or deleting them is a product decision (see CL-2).
 
 **CL-4 [LOW] `backend/app/routers/intelligence.py:58` — `str.rstrip` is used as if it removed a suffix.** `"services".rstrip("ies").rstrip("s")` → `servic`, and `vulnerabilities` → `vulnerabilit`. These labels appear in the Intelligence UI search results.
 - **How confirmed:** Live `/intelligence/search` returned types `['servic', 'technology', 'vulnerabilit']`.
 - **Fix:** Use a mapping, or `removesuffix`.
+- **Status (2026-12-07, fifth pass): fixed** in `11fd53c`: a mapping replaces `rstrip`. **Verified:** a route test asserts every search result type is `service`, `technology` or `vulnerability`.
 
 **CL-5 [LOW] `backend/app/scanners/utils.py:7` — The `strip_ansi` regex is malformed and strips nothing.**
 - **Description:** An escaped backslash inside the raw string breaks the pattern. Python emits `FutureWarning: Possible nested set`, which shows up during pytest.
 - **How confirmed:** `strip_ansi('\x1b[31mred\x1b[0m')` returned the input unchanged.
 - **Fix:** `re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')`.
+- **Status (2026-12-07, fifth pass): fixed** in `11fd53c`; the regex is the one the report gives. **Verified:** `strip_ansi` removes colour codes, and the `FutureWarning` no longer appears in the test run.
 
 **CL-6 [LOW] `backend/app/engines/correlation.py:142-157` vs `backend/app/routers/findings.py:90-102` — Combined risk is computed twice, in two places.** The engine's `combined_risk_level` and `summary` are discarded and the summary endpoint re-implements the rule. They agree today, but they will drift.
 - **How confirmed:** Read the code.

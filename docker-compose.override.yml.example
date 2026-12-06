@@ -16,6 +16,9 @@ services:
   # scans (which make this machine send traffic to the targets they choose),
   # read every past result and delete scans. Only do this on a network where
   # you trust everyone, or put an authenticating reverse proxy in front.
+  # They also share one rate-limit bucket: the limiter keys on the X-API-Key
+  # header, which the proxy sets to the same value for everyone (5 scans a
+  # minute in total).
   # frontend:
   #   ports: !override
   #     - "0.0.0.0:5173:8080"
