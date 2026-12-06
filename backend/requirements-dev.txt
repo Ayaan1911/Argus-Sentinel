@@ -1,5 +1,6 @@
 # Test and tooling packages. Not installed in any image (audit SC-3, SC-5).
--r requirements.txt
+# Install requirements.txt first, in its own pip command: a hashed file switches pip
+# into hash mode for everything installed with it, and these are not hashed.
 pytest>=9.0.3
 pytest-cov
 httpx2

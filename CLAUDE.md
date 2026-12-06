@@ -79,7 +79,7 @@ Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user 
 docker compose up --build -d
 docker compose down
 
-# Backend tests (pip install -r backend/requirements-dev.txt first)
+# Backend tests (pip install -r backend/requirements.txt, then -r backend/requirements-dev.txt, as two commands)
 cd backend && pytest
 
 # Backend, running outside Docker for iteration
