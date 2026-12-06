@@ -1,6 +1,18 @@
 services:
   db:
     image: postgres:15-alpine
+    # The postgres user from the start, so the entrypoint never needs root, and
+    # no capabilities. The data volume already belongs to this user (the image
+    # creates it that way).
+    user: postgres
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run/postgresql
+    mem_limit: 1g
+    pids_limit: 256
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -15,6 +27,14 @@ services:
 
   redis:
     image: redis:7-alpine
+    user: redis
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 256m
+    pids_limit: 100
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
@@ -26,6 +46,11 @@ services:
   juice-shop:
     image: bkimminich/juice-shop
     restart: unless-stopped
+    # Deliberately vulnerable: give it nothing. It already runs as uid 65532.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 256
 
   api:
     build:
@@ -34,16 +59,24 @@ services:
     # docker-compose.override.yml.example.
     ports:
       - "127.0.0.1:8000:8000"
+    # Read-only, like the worker's: the API serves what is on disk and writes
+    # nothing there. Auto-reload and a writable source tree are in
+    # docker-compose.dev.yml.
     volumes:
-      - ./backend:/app
-      - ./argus-intelligence:/argus-intelligence
-      - ./scripts:/scripts
+      - ./backend:/app:ro
+      - ./argus-intelligence:/argus-intelligence:ro
+      - ./scripts:/scripts:ro
     env_file:
       - .env
     # Runs as the image's unprivileged user (backend/Dockerfile) and needs no
     # Linux capabilities at all.
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 1g
+    pids_limit: 256
     depends_on:
       db:
         condition: service_healthy
@@ -76,6 +109,12 @@ services:
     # file capability ("Couldn't open a raw socket", tested 2026-12-06).
     cap_drop: [ALL]
     cap_add: [NET_RAW]
+    # Not read-only: nuclei and nmap write under the user's home, which also
+    # holds nuclei's default-exclusions file (backend/Dockerfile), so a tmpfs
+    # there would hide it. The source mounts are read-only.
+    # Generous limits: scanners run many threads and nuclei loads ~2,900 templates.
+    mem_limit: 3g
+    pids_limit: 2048
     depends_on:
       db:
         condition: service_healthy
@@ -108,6 +147,8 @@ services:
       - /etc/nginx/conf.d:uid=101,gid=101,mode=0755
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 64
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 10s

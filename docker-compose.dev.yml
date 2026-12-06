@@ -10,7 +10,21 @@
 # in; on Windows bind mounts the file watcher can miss changes, so restart the
 # frontend container if the page looks stale.
 # Requires Docker Compose 2.24.4+ (!override / !reset).
+#
+# The API also runs with --reload and a writable source mount here; the default
+# stack mounts the source read-only and does not reload (rebuild or restart api).
 services:
+  # The API reloads on source changes, from a writable bind mount, as it did
+  # before the default stack became read-only.
+  api:
+    environment:
+      UVICORN_ARGS: --reload
+    volumes: !override
+      - ./backend:/app
+      - ./argus-intelligence:/argus-intelligence
+      - ./scripts:/scripts
+    read_only: false
+
   frontend:
     build:
       context: ./frontend
