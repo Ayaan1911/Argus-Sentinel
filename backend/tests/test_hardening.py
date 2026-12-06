@@ -69,7 +69,7 @@ def test_placeholder_or_short_api_key_is_refused(key):
 
 
 def test_real_api_key_and_demo_mode_start():
-    Settings(API_KEY="0123456789abcdef" * 4, DEMO_MODE=False).require_real_api_key()
+    Settings(API_KEY="k" * 40, DEMO_MODE=False).require_real_api_key()
     Settings(API_KEY="change-me-in-production", DEMO_MODE=True).require_real_api_key()  # the demo needs no key
 
 
@@ -115,3 +115,63 @@ def test_health_says_nothing_but_its_verdict():
     from app.main import app
     body = TestClient(app).get("/health").json()
     assert set(body) == {"status"} and body["status"] in {"ok", "degraded"}
+
+
+# --- DI-3: Postgres and Redis passwords -------------------------------------
+import pytest as _pytest  # noqa: E402
+
+from app.config import Settings  # noqa: E402
+
+_GOOD = "a1" * 20
+
+
+def _settings(db_password=_GOOD, redis_password=_GOOD, db_user="postgres"):
+    return Settings(
+        DATABASE_URL=f"postgresql+asyncpg://{db_user}:{db_password}@db:5432/argus",
+        REDIS_URL=f"redis://:{redis_password}@redis:6379/0" if redis_password is not None else "redis://redis:6379/0",
+        _env_file=None,
+    )
+
+
+def test_real_passwords_are_accepted():
+    _settings().require_real_service_passwords()
+
+
+@_pytest.mark.parametrize("bad", ["", "postgres", "password", "change-me-in-production",
+                                  "generate-a-long-random-value-here", "short", "x" * 31])
+def test_weak_postgres_password_is_refused(bad):
+    with _pytest.raises(RuntimeError, match="DATABASE_URL"):
+        _settings(db_password=bad).require_real_service_passwords()
+
+
+@_pytest.mark.parametrize("bad", [None, "", "redis", "short", "y" * 31])
+def test_weak_redis_password_is_refused(bad):
+    with _pytest.raises(RuntimeError, match="REDIS_URL"):
+        _settings(redis_password=bad).require_real_service_passwords()
+
+
+def test_the_old_defaults_are_refused_and_the_message_holds_no_password():
+    with _pytest.raises(RuntimeError) as e:
+        Settings(DATABASE_URL=Settings.model_fields["DATABASE_URL"].default, _env_file=None).require_real_service_passwords()
+    assert "postgres:postgres" not in str(e.value) and "POSTGRES_PASSWORD" in str(e.value)
+
+
+def test_demo_mode_does_not_exempt_the_passwords():
+    s = _settings(db_password="postgres")
+    s.DEMO_MODE = True
+    with _pytest.raises(RuntimeError):
+        s.require_real_service_passwords()
+
+
+# --- AS-3: the egress firewall's list is the application's list -------------
+def test_egress_guard_blocks_exactly_what_the_app_blocks():
+    import ipaddress
+    from pathlib import Path
+    from app.scanners.utils import _BLOCKED_NETWORKS
+
+    text = (Path(__file__).resolve().parents[2] / "egress-guard" / "blocked.txt").read_text()
+    listed = {ipaddress.ip_network(line.strip()) for line in text.splitlines() if line.strip() and not line.startswith("#")}
+    assert listed == set(_BLOCKED_NETWORKS)
+    # The metadata addresses named in the audit sit inside it.
+    for ip in ("169.254.169.254", "100.100.100.200", "192.0.0.192", "fd00:ec2::254", "::1", "127.0.0.1"):
+        assert any(ipaddress.ip_address(ip) in net for net in listed), ip

@@ -22,6 +22,10 @@ from app.engines import correlation_engine
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# The worker, like the API, refuses to run with a placeholder or short Postgres
+# or Redis password (audit DI-3).
+settings.require_real_service_passwords()
+
 # Setup sync database for celery
 sync_url = settings.DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
 engine = create_engine(sync_url, hide_parameters=True)

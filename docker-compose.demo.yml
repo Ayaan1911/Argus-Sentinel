@@ -9,12 +9,18 @@ services:
 
   juice-shop:
     ports: !override []
-    networks: [private]
+    # Alone on `target`, which only the egress guard (so the worker) joins.
+    networks: !override [target]
+
+  egress-guard:
+    # Both networks are internal (no external gateway), so the worker has no
+    # route to a public or metadata IP at all; the guard's firewall is the
+    # second layer, the same one the self-hosted stack runs.
+    networks: !override [private, target]
 
   worker:
-    # Only the internal network has no external gateway. This worker can
-    # reach Juice Shop, Redis, and Postgres, but no public or metadata IP.
-    networks: [private]
+    # network_mode: service:egress-guard (docker-compose.yml): no networks of
+    # its own. It reaches Juice Shop, Redis and Postgres through the guard's.
     volumes: !override
       - ./argus-intelligence:/argus-intelligence:ro
     environment:

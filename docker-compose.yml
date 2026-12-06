@@ -15,7 +15,9 @@ services:
     pids_limit: 256
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      # Set once, when the data volume is first created. An existing volume
+      # keeps the password it was created with: see "Upgrading" in README.md.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (bash scripts/setup.sh creates one)}
       POSTGRES_DB: argus
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -35,17 +37,28 @@ services:
       - /tmp
     mem_limit: 256m
     pids_limit: 100
+    # The password goes into a config file in tmpfs, not onto the command line
+    # (visible in the process list). REDISCLI_AUTH lets redis-cli authenticate.
+    command:
+      - sh
+      - -c
+      - 'printf "requirepass %s\n" "$$REDIS_PASSWORD" > /tmp/redis.conf && exec redis-server /tmp/redis.conf'
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env (bash scripts/setup.sh creates one)}
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 2s
       timeout: 3s
       retries: 15
 
-  # Scan target only: the worker reaches it on the internal network, so it is
-  # not published on the host.
+  # Scan target only. It sits alone on the `target` network, which has no route
+  # out and which only the egress guard (so the worker) joins: the API, the
+  # database and Redis cannot reach it, and it is not published on the host.
   juice-shop:
     image: bkimminich/juice-shop
     restart: unless-stopped
+    networks: [target]
     # Deliberately vulnerable: give it nothing. It already runs as uid 65532.
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -68,6 +81,9 @@ services:
       - ./scripts:/scripts:ro
     env_file:
       - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@db:5432/argus
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
     # Runs as the image's unprivileged user (backend/Dockerfile) and needs no
     # Linux capabilities at all.
     cap_drop: [ALL]
@@ -101,6 +117,13 @@ services:
       - ./scripts:/scripts:ro
     env_file:
       - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@db:5432/argus
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    # The worker has no network of its own: it uses the egress guard's (below),
+    # so everything it connects to passes the guard's firewall, which it holds
+    # no capability to change (AS-3).
+    network_mode: service:egress-guard
     # Unprivileged user, every capability dropped except NET_RAW, which nmap
     # needs for SYN scans (granted to the nmap binary as a file capability in
     # backend/Dockerfile; NET_ADMIN was tested and is not needed). Without
@@ -115,6 +138,42 @@ services:
     # Generous limits: scanners run many threads and nuclei loads ~2,900 templates.
     mem_limit: 3g
     pids_limit: 2048
+    depends_on:
+      # Not started until the firewall rules are confirmed loaded; restarted
+      # whenever the guard restarts (its network namespace is replaced then).
+      egress-guard:
+        condition: service_healthy
+        restart: true
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Firewall for the worker (audit AS-3). Owns the network namespace the worker
+  # shares and holds the only NET_ADMIN in the stack: it rejects the worker's
+  # traffic to loopback, link-local and metadata addresses, private ranges,
+  # CGNAT and every Docker subnet and gateway (IPv4 and IPv6), except Redis,
+  # Postgres and Juice Shop; DNS and the public internet stay open.
+  # See egress-guard/egress-guard.sh. No ports, no source mounts.
+  egress-guard:
+    build:
+      context: ./egress-guard
+    networks: [default, target]
+    environment:
+      EGRESS_ALLOW: "redis:6379 db:5432 juice-shop:*"
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /run
+    mem_limit: 64m
+    pids_limit: 32
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/egress-check"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
     depends_on:
       db:
         condition: service_healthy
@@ -154,6 +213,11 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+
+networks:
+  # Holds Juice Shop and the egress guard only; no route to the host or the internet.
+  target:
+    internal: true
 
 volumes:
   postgres_data:

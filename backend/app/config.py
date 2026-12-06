@@ -1,7 +1,13 @@
+from urllib.parse import unquote, urlsplit
+
 from pydantic_settings import BaseSettings
 
 PLACEHOLDER_API_KEYS = {"", "change-me-in-production", "generate-a-long-random-value-here"}
 MIN_API_KEY_LENGTH = 32
+# Postgres and Redis passwords (audit DI-3): anything the project has ever
+# shipped as a default, or short enough to guess.
+PLACEHOLDER_PASSWORDS = PLACEHOLDER_API_KEYS | {"postgres", "password", "redis", "test"}
+MIN_PASSWORD_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -44,6 +50,20 @@ class Settings(BaseSettings):
                 f"API_KEY is a placeholder or shorter than {MIN_API_KEY_LENGTH} characters. "
                 "Set a random value in .env, e.g. `openssl rand -hex 32` (scripts/setup.sh does this)."
             )
+
+    def require_real_service_passwords(self) -> None:
+        """Refuse to run with a missing, placeholder or short Postgres or Redis
+        password (audit DI-3), in demo mode too: both services hold scan data
+        whatever the mode. The values are never put in the message."""
+        for name, url, var in (("DATABASE_URL", self.DATABASE_URL, "POSTGRES_PASSWORD"),
+                               ("REDIS_URL", self.REDIS_URL, "REDIS_PASSWORD")):
+            password = unquote(urlsplit(url).password or "")
+            if password in PLACEHOLDER_PASSWORDS or len(password) < MIN_PASSWORD_LENGTH:
+                raise RuntimeError(
+                    f"{name} has no password, a placeholder, or one shorter than {MIN_PASSWORD_LENGTH} "
+                    f"characters. Set {var} in .env to a random value, e.g. `openssl rand -hex 32` "
+                    "(scripts/setup.sh does this; see README.md, Upgrading, for an existing install)."
+                )
 
     class Config:
         env_file = ".env"

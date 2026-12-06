@@ -26,6 +26,7 @@ async def lifespan(app: FastAPI):
     # Fail before serving anything. The schema comes from Alembic only (start.sh
     # and the demo command run `alembic upgrade head` first; audit DI-5).
     settings.require_real_api_key()
+    settings.require_real_service_passwords()
     # Initialize intelligence loader cache
     get_intelligence_loader()
     yield

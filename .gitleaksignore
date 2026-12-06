@@ -1,0 +1,4 @@
+# Fixed test fixtures added in 11fd53c (an API key that is only accepted by the test suite).
+# Replaced by a low-entropy value; the old commit stays in history.
+11fd53c46d35310dfbf85270b1df4f1aec9a836d:backend/tests/conftest.py:generic-api-key:34
+11fd53c46d35310dfbf85270b1df4f1aec9a836d:backend/tests/test_hardening.py:generic-api-key:72

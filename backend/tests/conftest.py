@@ -31,10 +31,13 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import NullPool
 
-os.environ.setdefault("API_KEY", "test-api-key-0123456789abcdef0123456789abcdef")
+os.environ.setdefault("API_KEY", "test-api-key-" + "a" * 40)
 os.environ.setdefault("ENVIRONMENT", "development")
 os.environ.setdefault("ALLOWED_ORIGINS", "http://localhost:5173")
-os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
+# Long passwords: the API and worker refuse anything shorter (audit DI-3). The
+# throwaway Postgres below swaps in its own engines; these only satisfy the check.
+os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://postgres:" + "t" * 40 + "@localhost:5432/argus_test")
+os.environ.setdefault("REDIS_URL", "redis://:" + "r" * 40 + "@localhost:6379/0")
 
 TEST_CONTAINER_NAME = "argus-test-postgres"
 TEST_API_KEY = os.environ["API_KEY"]

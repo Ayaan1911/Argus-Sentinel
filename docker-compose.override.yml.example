@@ -38,12 +38,19 @@ services:
   # --- Local debugging with psql / redis-cli / a browser on Juice Shop -------
   # Loopback only. Juice Shop is a deliberately vulnerable app: never publish
   # it beyond 127.0.0.1.
+  # Postgres and Redis require their passwords from .env, e.g.
+  #   psql "postgresql://postgres:$POSTGRES_PASSWORD@127.0.0.1:5432/argus"
+  #   REDISCLI_AUTH=$REDIS_PASSWORD redis-cli
   # db:
   #   ports:
   #     - "127.0.0.1:5432:5432"
   # redis:
   #   ports:
   #     - "127.0.0.1:6379:6379"
+  # Juice Shop lives on the internal `target` network, which has no route to the
+  # host, so publishing a port needs a second network. That also lets the API,
+  # Postgres and Redis reach it: only for as long as you are debugging.
   # juice-shop:
+  #   networks: !override [target, default]
   #   ports:
   #     - "127.0.0.1:3000:3000"
