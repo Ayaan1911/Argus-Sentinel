@@ -42,6 +42,8 @@ docker compose up --build -d
 
 Both are bound to `127.0.0.1`, so they are reachable from this machine only. Juice Shop, Postgres and Redis are not published to the host; the containers reach each other on the internal Docker network. To serve on a LAN or behind a reverse proxy, or to reach Juice Shop/Postgres/Redis from the host for debugging, see [`docker-compose.override.yml.example`](docker-compose.override.yml.example). Read its warning first: the frontend port adds the API key to every request, so whoever can reach it can use the whole app.
 
+The frontend container serves the built UI as static files from unprivileged nginx (non-root, read-only filesystem, no Linux capabilities, listening on 8080 inside the container and published as `127.0.0.1:5173`). The same nginx proxies `/api/` to the API and sets `X-API-Key` from the container's runtime `API_KEY`, replacing any `X-API-Key` the browser sends; the container refuses to start if `API_KEY` is empty. Rebuild it after frontend changes with `docker compose up --build -d`. To work on the UI with hot reload, use the separate development setup instead: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d` (Vite dev server, runs as root, same address; contributors only).
+
 The interactive API docs (`/docs`, `/redoc`) and the OpenAPI schema (`/openapi.json`) are **off by default**, because they list every operation without a key. To turn them on for local development, set `API_DOCS_ENABLED=true` in `.env` and restart the `api` container. Only `1`, `true`, `yes` and `on` (any case) enable them; anything else, including a typo or an unset variable, leaves them off. They stay off in demo mode (`DEMO_MODE=true`) whatever the variable says.
 
 Calling the API directly (other than `/health`) requires the `X-API-Key` header, matching the `API_KEY` in `.env`. Run a scan against the bundled Juice Shop instance to see real output end to end:
@@ -53,7 +55,7 @@ curl -X POST http://localhost:8000/api/v1/scans/ \
   -d '{"target": "juice-shop"}'
 ```
 
-> **Upgrading from a version before 2026-12-06? Rotate your API key.** Older setups copied `API_KEY` into `frontend/.env` as `VITE_API_KEY`, which put it in the JavaScript served to every browser that opened the UI, and the ports were published on all interfaces. Treat that key as exposed: generate a new `API_KEY` in `.env` (for example `openssl rand -hex 32`) and delete `frontend/.env`, which is no longer used. The frontend server refuses to start while `VITE_API_KEY` is still set.
+> **Upgrading from a version before 2026-12-06? Rotate your API key.** Older setups copied `API_KEY` into `frontend/.env` as `VITE_API_KEY`, which put it in the JavaScript served to every browser that opened the UI, and the ports were published on all interfaces. Treat that key as exposed: generate a new `API_KEY` in `.env` (for example `openssl rand -hex 32`) and delete `frontend/.env`, which is no longer used. The Vite dev server (`docker-compose.dev.yml`) refuses to start while `VITE_API_KEY` is still set; the default frontend image reads no build-time key at all.
 
 > **Upgrading with scans already stored? Strip target content from them.** Scans saved before 2026-12-06 kept Nuclei's full request and response, its extracted values and curl command, and nmap's script output, and the API and the finding page showed them. That can include a secret a template found, such as a `.env` body. New scans keep only the proof. Run this once after upgrading (it is a dry run without `--apply`, and a second run changes nothing):
 >
@@ -155,7 +157,7 @@ All three are backed by **`argus-intelligence/`**, a 45-entry JSON knowledge bas
 
 ## Security Posture
 
-- **Authentication** — every API endpoint except `/health` requires a valid `X-API-Key` header; requests without one get a `401`. The key lives only in `.env` and the frontend server's runtime environment, which adds it to proxied `/api` requests; it is never a `VITE_*` build variable, so it is not in any asset sent to the browser. In demo mode no key is required (a key on a public site would be public); see [DEMO_DEPLOYMENT.md](DEMO_DEPLOYMENT.md).
+- **Authentication** — every API endpoint except `/health` requires a valid `X-API-Key` header; requests without one get a `401`. The key lives only in `.env` and the frontend container's runtime environment; its nginx adds it to proxied `/api` requests (overwriting any key the browser sends) and the container will not start without it. It is never a build argument or `VITE_*` variable, so it is in no served file and no image layer. In demo mode no key is required (a key on a public site would be public); see [DEMO_DEPLOYMENT.md](DEMO_DEPLOYMENT.md).
 - **Network exposure** — the frontend and API ports are bound to `127.0.0.1`; Postgres, Redis and Juice Shop are not published.
 - **SSRF target validation** — submitted targets are resolved and rejected with a `422` before any scan is dispatched if they resolve to a loopback, link-local (including the `169.254.169.254` cloud metadata address), private, reserved, or multicast address. The bundled `juice-shop` container is explicitly allowlisted as the intended local target.
 - **Rate limiting** — scan creation (`POST /api/v1/scans/`) is limited to 5 requests/minute per client.
@@ -167,7 +169,7 @@ All three are backed by **`argus-intelligence/`**, a 45-entry JSON knowledge bas
 
 ## Frontend
 
-React 18 + Vite + Tailwind, calling the same-origin `/api/v1` over axios; the frontend server proxies it to the API and adds the key:
+React 18 + Vite + Tailwind, calling the same-origin `/api/v1` over axios; the frontend's nginx proxies it to the API and adds the key. On a scan page, **Rescan** (self-hosted only) starts a new scan of the same target without waiting out the API's 24-hour reuse of a completed scan (`force_rescan` on `POST /api/v1/scans/`; the public demo refuses it with 403). A stage that skipped hosts shows a "N hosts dropped: ..." pill with the reasons (resolved to a blocked address, did not resolve, outside the target's domain):
 
 | Page | Route | Purpose |
 |---|---|---|

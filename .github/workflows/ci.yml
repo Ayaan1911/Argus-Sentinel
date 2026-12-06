@@ -74,6 +74,10 @@ jobs:
           docker build -t argus-backend:ci backend   # api and worker both run this image
           docker build -t argus-frontend:ci frontend
           docker build -t argus-frontend-demo:ci -f frontend/Dockerfile.demo frontend
+      - name: Check the frontend images keep the API key out of the browser (layers, served files, proxy, refusal to start)
+        run: |
+          python3 scripts/check_frontend_image.py argus-frontend:ci
+          python3 scripts/check_frontend_image.py --demo argus-frontend-demo:ci
       - name: Validate intelligence library (nmap names checked against the image's nmap)
         run: >
           docker run --rm -v "$PWD/argus-intelligence:/argus-intelligence:ro"

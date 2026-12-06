@@ -1,0 +1,31 @@
+# DEVELOPMENT ONLY: replaces the default static frontend with the Vite dev
+# server (hot reload, unminified source, runs as root). For contributors; do
+# not use it to serve the app to anyone.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+#
+# Same address as the default stack (http://127.0.0.1:5173). The dev server's
+# proxy (frontend/vite.config.js) adds X-API-Key from its runtime API_KEY, so
+# the key still never reaches the browser. Edits under frontend/ are mounted
+# in; on Windows bind mounts the file watcher can miss changes, so restart the
+# frontend container if the page looks stale.
+# Requires Docker Compose 2.24.4+ (!override / !reset).
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    ports: !override
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment: !override
+      API_PROXY_TARGET: http://api:8000
+      API_KEY: ${API_KEY:?Set API_KEY in .env (bash scripts/setup.sh creates one)}
+    read_only: false
+    tmpfs: !reset []
+    cap_drop: !reset []
+    security_opt: !reset []
+    healthcheck:
+      disable: true

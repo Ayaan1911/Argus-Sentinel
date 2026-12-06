@@ -17,7 +17,7 @@ Demo mode requires no API key. A key embedded in a public site would be public, 
 - Visit `https://YOUR_DOMAIN/health` and the dashboard. A scan request for `scanme.nmap.org` (or anything other than Juice Shop) must return `422`, and a Juice Shop scan should finish with findings or an explicit scanner failure. The public API must not be directly reachable on port 8000.
 - Send scan-creation requests through Caddy from two client addresses and verify separate 3/minute rate-limit buckets. Caddy replaces incoming `X-Forwarded-For`; Uvicorn trusts forwarded addresses only from Caddy's fixed `172.31.245.254` address. If this subnet conflicts with your host network, change both the Compose subnet/address and the Uvicorn `--forwarded-allow-ips` value together. A CDN in front requires a separate trust review.
 
-The example [`Caddyfile.example`](Caddyfile.example) is for a manually hosted proxy with the normal development stack. The demo overlay uses [`Caddyfile.demo`](Caddyfile.demo) instead.
+The demo frontend is the same static build served by unprivileged nginx (`frontend/Dockerfile.demo`): it listens on 8080 inside the container, has no proxy and no key, and Caddy reaches it as `frontend:8080`. `force_rescan` is refused in demo mode (403): reusing a completed scan for 24 hours is what keeps visitors within the daily ceiling. The example [`Caddyfile.example`](Caddyfile.example) is for a manually hosted proxy with the normal self-hosted stack. The demo overlay uses [`Caddyfile.demo`](Caddyfile.demo) instead.
 
 ## Local rehearsal evidence
 

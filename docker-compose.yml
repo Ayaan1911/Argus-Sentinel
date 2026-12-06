@@ -84,20 +84,35 @@ services:
       juice-shop:
         condition: service_started
 
+  # The built UI as static files behind unprivileged nginx (frontend/Dockerfile),
+  # which also proxies /api to the API and adds X-API-Key. For hot reload while
+  # developing, use docker-compose.dev.yml instead.
   frontend:
     build:
       context: ./frontend
+    # Container port 8080 (nginx-unprivileged). Same host address as ever.
     ports:
-      - "127.0.0.1:5173:5173"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    # The dev server proxies /api to the API and adds X-API-Key server-side
-    # (vite.config.js). API_KEY comes from the root .env at runtime and is
-    # never a VITE_* build variable, so it never reaches the browser.
+      - "127.0.0.1:5173:8080"
+    # API_KEY is a runtime variable (from the root .env), written into nginx's
+    # config when the container starts; it is in no image layer and no served
+    # file. The container refuses to start if it is empty.
     environment:
-      API_PROXY_TARGET: http://api:8000
+      API_UPSTREAM: http://api:8000
       API_KEY: ${API_KEY:?Set API_KEY in .env (bash scripts/setup.sh creates one)}
+    # Runs as uid 101. Nothing is written to the image: the rendered config and
+    # nginx's temp files live in tmpfs.
+    read_only: true
+    tmpfs:
+      - /tmp
+      # Owned by the nginx user (101): the entrypoint renders the config here.
+      - /etc/nginx/conf.d:uid=101,gid=101,mode=0755
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
 volumes:
   postgres_data:

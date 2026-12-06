@@ -41,8 +41,6 @@ services:
       args:
         VITE_DEMO_MODE: "true"
     ports: !override []
-    volumes: !override []
-    env_file: !reset []
     # Static nginx build: no proxy, no key. Drop the self-hosted proxy's
     # API_KEY so the demo frontend container never holds it.
     environment: !reset {}

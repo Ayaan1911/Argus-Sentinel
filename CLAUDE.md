@@ -17,7 +17,7 @@ Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user 
 - Backend: Python, FastAPI, Celery (task queue), Redis (broker), PostgreSQL (via SQLAlchemy ORM), pytest
 - Frontend: React, Vite, Tailwind CSS — Vitest test runner configured
 - Scanning tools invoked as subprocesses: subfinder, ProjectDiscovery httpx (not Python's httpx library — do not confuse the two), nmap, nuclei. Versions (and the nuclei-templates release) are pinned with SHA-256 checks in `backend/Dockerfile`; nmap is built from the upstream source release into `/usr/local/bin`
-- Deployment: Docker Compose (services: api, worker, frontend, db, redis, plus a bundled juice-shop target container)
+- Deployment: Docker Compose (services: api, worker, frontend, db, redis, plus a bundled juice-shop target container). The default `frontend` is the static Vite build behind unprivileged nginx (`frontend/Dockerfile`, `frontend/nginx/`); the Vite dev server lives only in `docker-compose.dev.yml` / `frontend/Dockerfile.dev`
 
 ## 3. Architecture
 
@@ -43,7 +43,7 @@ Argus-Sentinel is an automated web reconnaissance and risk-scoring tool: a user 
 - All DB access goes through the SQLAlchemy ORM — no raw SQL string interpolation.
 - Error handling in scanner wrappers should distinguish binary-not-found, timeout, non-zero exit, and malformed output as separate cases, not a single generic catch-all.
 - Reuse the existing `argus-intelligence/` JSON data for vulnerability/technology lookups rather than hardcoding new lookup tables inline.
-- The API key never goes in a `VITE_*` (or any other build-time) variable: Vite ships those to the browser. The browser calls same-origin `/api/v1`; self-hosted, the Vite dev server's proxy (`frontend/vite.config.js`) adds `X-API-Key` from its runtime `API_KEY` env. Demo mode requires no key (`dependencies/auth.py`).
+- The API key never goes in a `VITE_*` (or any other build-time) variable or build argument: Vite ships those to the browser. The browser calls same-origin `/api/v1`; self-hosted, the frontend container's nginx (`frontend/nginx/default.conf.template`, rendered at start by the image's envsubst step) proxies `/api/` and sets `X-API-Key` from its runtime `API_KEY` with `proxy_set_header`, which overwrites any key the browser sent. The container refuses to start if `API_KEY` is empty or unsafe (`frontend/nginx/05-require-api-key.sh`, `25-verify-rendered-config.sh`). `frontend/vite.config.js`'s proxy and `VITE_API_KEY` guard serve only the dev overlay. Demo mode requires no key (`dependencies/auth.py`). `scripts/check_frontend_image.py` checks all of this on a built image (CI runs it).
 - api and worker run as the image's unprivileged `argus` user with `cap_drop: [ALL]`. The worker adds back only `NET_RAW`, matching nmap's file capability; `NMAP_PRIVILEGED=1` makes nmap use it (without it nmap silently falls back to a connect scan). Don't add `no-new-privileges` to the worker: it blocks that file capability. Templates live in the image at `/opt/nuclei-templates` (no volume, so the pinned version is what runs).
 - **Nuclei passive scope. Argus only observes.** A template is excluded if its requests:
   - try to exploit;
@@ -82,6 +82,9 @@ cd backend && pytest
 # Backend, running outside Docker for iteration
 cd backend && uvicorn app.main:app --reload
 
+# Frontend with hot reload, in Docker (Vite dev server at 127.0.0.1:5173; contributors only)
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+
 # Frontend dev server outside Docker (proxies /api to localhost:8000 with this key)
 cd frontend && API_KEY=<value from .env> npm run dev
 
@@ -97,7 +100,7 @@ If any of the above drift from what's actually in `package.json` / `Makefile` / 
 - `argus-intelligence/*.json` is treated as reference data, not application logic — don't refactor its structure without checking every consumer in `engines/` and `intelligence/loader.py`.
 - If mid-remediation on a known audit finding (auth, SSRF validation, CORS, exposed DB/Redis ports, dead scoring branches, polling/pagination), check `notes.md` before assuming it's unfixed — it may be in progress or partially done in a way not yet reflected in a stale comment or TODO.
 - Do not silently change scanner output field names/shapes without checking `engines/reasoning.py` and `correlation.py` — they key off specific field names in `raw_data`, and a rename there breaks scoring silently.
-- **A running container does not necessarily reflect the latest code or schema.** This has twice caused a real change to look "missing" when it was actually present and committed: once because Vite's file watcher doesn't reliably trigger HMR over this project's Windows bind mount (an edited frontend file kept serving stale content from a container that was never restarted), and once because a pending Alembic migration was never applied to a long-running `api` container (migrations only run at container startup, via `start.sh`). Before any visual verification pass, and before reporting that a change didn't take effect, run `docker compose down && docker compose up --build -d` first — do not trust that an already-running container reflects what's currently on disk.
+- **A running container does not necessarily reflect the latest code or schema.** This has twice caused a real change to look "missing" when it was actually present and committed: once because Vite's file watcher doesn't reliably trigger HMR over this project's Windows bind mount (an edited frontend file kept serving stale content from a container that was never restarted; the default frontend is now a static build with no bind mount, so it only changes on a rebuild), and once because a pending Alembic migration was never applied to a long-running `api` container (migrations only run at container startup, via `start.sh`). Before any visual verification pass, and before reporting that a change didn't take effect, run `docker compose down && docker compose up --build -d` first — do not trust that an already-running container reflects what's currently on disk.
 
 ## 7. Current Focus
 

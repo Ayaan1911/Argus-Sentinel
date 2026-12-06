@@ -1,4 +1,6 @@
-# Node 26 Active LTS, pinned by digest (26.14.0); see Dockerfile.
+# Public demo frontend: the same static build with VITE_DEMO_MODE=true, served
+# by the same unprivileged nginx. It has no proxy and holds no API key (the
+# demo API needs none). Node 26 Active LTS, pinned by digest (26.14.0); see Dockerfile.
 FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
 WORKDIR /app
 COPY package*.json ./
@@ -7,7 +9,15 @@ COPY . .
 ARG VITE_DEMO_MODE=true
 RUN npm run build
 
-FROM nginx:alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
-COPY nginx.demo.conf /etc/nginx/conf.d/default.conf
+FROM nginxinc/nginx-unprivileged:alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+# Rendered into conf.d at start (no variables in it) like the self-hosted image's,
+# because the Compose file mounts tmpfs over conf.d.
+# The pinned base lags Alpine's security updates (Trivy: CRITICAL brotli-libs,
+# HIGH libxml2/libexpat/openssl on 2026-12-07); take the patched packages, then
+# drop back to the unprivileged user. Same practice as backend/Dockerfile.
+USER root
+RUN apk upgrade --no-cache
+USER 101
+COPY nginx.demo.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 80
+EXPOSE 8080

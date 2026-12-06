@@ -2,7 +2,7 @@
 # `docker compose up`) and keep only the blocks you need. Never commit the copy.
 #
 # By default every published port is bound to 127.0.0.1 (this machine only):
-# frontend 5173, API 8000. Juice Shop, Postgres and Redis are not published
+# frontend 5173 (container port 8080), API 8000. Juice Shop, Postgres and Redis are not published
 # at all; the containers reach each other on the internal Docker network.
 #
 # !override replaces the base file's port list instead of adding to it
@@ -11,27 +11,20 @@ services:
 
   # --- Serve on your LAN ------------------------------------------------------
   # WARNING: anyone who can reach this port gets the full app WITHOUT a key.
-  # The frontend server adds the API key itself to every /api request it
+  # The frontend's nginx adds the API key itself to every /api request it
   # proxies, so the frontend port is as powerful as the key: they can start
   # scans (which make this machine send traffic to the targets they choose),
   # read every past result and delete scans. Only do this on a network where
   # you trust everyone, or put an authenticating reverse proxy in front.
   # frontend:
   #   ports: !override
-  #     - "0.0.0.0:5173:5173"
-  #   environment:
-  #     # Vite only answers requests for localhost/IP hosts by default; add the
-  #     # name you browse to, if it is not an IP address.
-  #     __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: argus.lan
+  #     - "0.0.0.0:5173:8080"
 
   # --- Behind a reverse proxy on this host (see Caddyfile.example) -----------
   # Keep the default 127.0.0.1 bindings and point the proxy at
-  # 127.0.0.1:5173. Only the hostname needs allowing; the same warning
-  # applies: the proxy must authenticate users, because the frontend port
-  # adds the API key for them.
-  # frontend:
-  #   environment:
-  #     __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: argus.example.com
+  # 127.0.0.1:5173 (nothing else to change: the frontend's nginx answers any
+  # Host name). The same warning applies: the proxy must authenticate users,
+  # because the frontend port adds the API key for them.
 
   # --- Direct API access from other machines ----------------------------------
   # Exposes the API itself; callers still need X-API-Key. Rarely needed.

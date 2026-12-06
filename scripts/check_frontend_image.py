@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Check a built frontend image keeps the API key out of the browser (audit AS-1).
+
+    python scripts/check_frontend_image.py IMAGE                 # self-hosted image
+    python scripts/check_frontend_image.py IMAGE --demo          # public demo image
+    python scripts/check_frontend_image.py IMAGE --key-from-env-file .env
+
+Self-hosted image, with a random canary key (plus the key in the env file, if
+given; its value is never printed, only counts and 12-character hashes):
+  1. no image layer contains a key value;
+  2. no served file contains a key value, VITE_API_KEY, API_KEY or X-API-Key;
+  3. the container refuses to start with the key unset, empty or unsafe;
+  4. it runs as a non-root user, answers on 8080, serves the SPA for any path;
+  5. through the proxy, the upstream receives the container's key even when the
+     browser sends a different X-API-Key (compared by hash), and the key is
+     added when the browser sends none.
+Demo image (no proxy, no key): none of those names or values anywhere in the
+image, non-root, serves the SPA, and /api is not proxied.
+
+Needs Docker, and for step 5 an image with python (default python:3.11-slim).
+"""
+import argparse
+import gzip
+import hashlib
+import io
+import json
+import re
+import secrets
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+NAMES = (b"VITE_API_KEY", b"API_KEY", b"X-API-Key")
+ECHO = (
+    "import hashlib,http.server\n"
+    "class H(http.server.BaseHTTPRequestHandler):\n"
+    "    def do_GET(self):\n"
+    "        k=self.headers.get('X-API-Key')\n"
+    "        print('KEYHASH', hashlib.sha256(k.encode()).hexdigest()[:12] if k else 'none', flush=True)\n"
+    "        self.send_response(200); self.end_headers(); self.wfile.write(b'ok')\n"
+    "    def log_message(self,*a): pass\n"
+    "http.server.HTTPServer(('0.0.0.0',9000),H).serve_forever()\n"
+)
+failures: list[str] = []
+
+
+def sh(*args: str, check: bool = True, timeout: int = 300) -> subprocess.CompletedProcess:
+    return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=timeout,
+                          check=check, encoding="utf-8", errors="replace")
+
+
+def ok(cond: bool, msg: str) -> None:
+    print(("ok   " if cond else "FAIL ") + msg)
+    if not cond:
+        failures.append(msg)
+
+
+def h12(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()[:12]
+
+
+def count_in_layers(image: str, needles: list[bytes]) -> dict[bytes, int]:
+    """Occurrences of each needle in every file of every layer of the image."""
+    hits = {n: 0 for n in needles}
+    with tempfile.TemporaryFile() as tmp:
+        subprocess.run(["docker", "save", image], stdout=tmp, check=True, timeout=600)
+        tmp.seek(0)
+        with tarfile.open(fileobj=tmp, mode="r:") as outer:
+            for member in outer:
+                if not member.isfile():
+                    continue
+                raw = outer.extractfile(member).read()
+                if raw[:2] == b"\x1f\x8b":
+                    raw = gzip.decompress(raw)
+                if member.name.endswith(".json") or member.name == "manifest.json":
+                    for n in needles:  # image config and history are searched too
+                        hits[n] += raw.count(n)
+                    continue
+                try:
+                    inner = tarfile.open(fileobj=io.BytesIO(raw), mode="r:")
+                except tarfile.TarError:
+                    continue
+                for f in inner:
+                    if f.isfile():
+                        data = inner.extractfile(f).read()
+                        for n in needles:
+                            hits[n] += data.count(n)
+    return hits
+
+
+def served_files_hits(container: str, needles: list[bytes]) -> dict[bytes, int]:
+    out = subprocess.run(["docker", "cp", f"{container}:/usr/share/nginx/html/.", "-"], capture_output=True, check=True)
+    hits = {n: 0 for n in needles}
+    with tarfile.open(fileobj=io.BytesIO(out.stdout)) as t:
+        for f in t:
+            if f.isfile():
+                data = t.extractfile(f).read()
+                for n in needles:
+                    hits[n] += data.count(n)
+    return hits
+
+
+def wait_http(url: str, headers: dict | None = None, tries: int = 30) -> int:
+    for _ in range(tries):
+        try:
+            req = urllib.request.Request(url, headers=headers or {})
+            return urllib.request.urlopen(req, timeout=3).status
+        except urllib.error.HTTPError as e:
+            return e.code
+        except OSError:
+            time.sleep(1)
+    return 0
+
+
+def host_port(container: str) -> str:
+    out = sh("port", container, "8080/tcp").stdout.split()[0]
+    return out.replace("0.0.0.0", "127.0.0.1")
+
+
+def check_demo(image: str, keys: list[bytes]) -> None:
+    hits = count_in_layers(image, keys + list(NAMES))
+    ok(all(v == 0 for v in hits.values()), f"no key value and none of VITE_API_KEY / API_KEY / X-API-Key anywhere in the demo image layers (hit counts {sorted(hits.values())})")
+    name = f"chk-demo-{secrets.token_hex(3)}"
+    sh("run", "-d", "--name", name, "-p", "127.0.0.1::8080", image)
+    try:
+        base = f"http://{host_port(name)}"
+        ok(wait_http(base + "/") == 200, "demo image serves the SPA on 8080")
+        ok(wait_http(base + "/scan/anything") == 200, "demo image serves the SPA for client-side routes")
+        ok(wait_http(base + "/api/v1/scans/") == 200 and b'id="root"' in urllib.request.urlopen(base + "/api/v1/scans/").read(),
+           "demo image does not proxy /api (Caddy does)")
+        ok(sh("exec", name, "id", "-u").stdout.strip() == "101", "demo image runs as uid 101")
+    finally:
+        sh("rm", "-f", name, check=False)
+
+
+def check_self_hosted(image: str, keys: list[bytes], upstream_image: str) -> None:
+    canary = "canary-" + secrets.token_hex(24)
+    needles = keys + [canary.encode()]
+    hits = count_in_layers(image, needles)
+    ok(all(v == 0 for v in hits.values()), f"no key value (canary or real) in any image layer or image config: {sorted(hits.values())}")
+
+    for label, env in (("unset", []), ("empty", ["-e", "API_KEY="]), ("with ; in it", ["-e", "API_KEY=a;b"]),
+                       ("with a quote", ["-e", 'API_KEY=a"b']), ("with a space", ["-e", "API_KEY=a b"]),
+                       ("with $", ["-e", "API_KEY=a$b"])):
+        r = sh("run", "--rm", *env, "--read-only", "--tmpfs", "/tmp", "--tmpfs", "/etc/nginx/conf.d:uid=101,gid=101,mode=0755",
+               image, check=False, timeout=60)
+        ok(r.returncode != 0 and "ERROR" in r.stderr + r.stdout, f"container refuses to start with the key {label} (exit {r.returncode})")
+
+    net, up, front = (f"chk-{secrets.token_hex(3)}" for _ in range(3))
+    sh("network", "create", net)
+    try:
+        sh("run", "-d", "--name", up, "--network", net, "--network-alias", "echo", upstream_image, "python", "-u", "-c", ECHO)
+        sh("run", "-d", "--name", front, "--network", net, "-p", "127.0.0.1::8080", "-e", f"API_KEY={canary}",
+           "-e", "API_UPSTREAM=http://echo:9000", "--read-only", "--tmpfs", "/tmp",
+           "--tmpfs", "/etc/nginx/conf.d:uid=101,gid=101,mode=0755", "--cap-drop", "ALL", image)
+        base = f"http://{host_port(front)}"
+        ok(wait_http(base + "/") == 200, "container starts with a valid key and serves the SPA on 8080")
+        ok(wait_http(base + "/scan/any/route") == 200, "SPA fallback works for client-side routes")
+        ok(sh("exec", front, "id", "-u").stdout.strip() == "101", "runs as uid 101, not root")
+        served = served_files_hits(front, needles + list(NAMES))
+        ok(all(v == 0 for v in served.values()), "no key value and no VITE_API_KEY / API_KEY / X-API-Key in any served file")
+
+        want = h12(canary)
+        browser_sent = "browser-chose-" + secrets.token_hex(6)
+        for headers, label in (({"X-API-Key": browser_sent}, "browser sends another key"), ({}, "browser sends none")):
+            urllib.request.urlopen(urllib.request.Request(base + "/api/v1/scans/?limit=1", headers=headers), timeout=5)
+        seen = [ln.split()[1] for ln in sh("logs", up).stdout.splitlines() if ln.startswith("KEYHASH")]
+        ok(len(seen) == 2 and set(seen) == {want}, f"upstream got the container's key for both requests (sha256 {seen} vs {want}); "
+                                                   f"the browser's own ({h12(browser_sent)}) never arrived")
+        big = urllib.request.Request(base + "/api/v1/scans/", data=b"a" * 200_000, method="POST")
+        try:
+            urllib.request.urlopen(big, timeout=5)
+            code = 200
+        except urllib.error.HTTPError as e:
+            code = e.code
+        ok(code == 413, f"request bodies over 64k are refused by the proxy ({code})")
+        rendered = sh("exec", front, "cat", "/etc/nginx/conf.d/default.conf").stdout
+        ok(canary in rendered and "proxy_set_header X-API-Key" in rendered, "the key exists only in the rendered runtime config")
+    finally:
+        sh("rm", "-f", front, up, check=False)
+        sh("network", "rm", net, check=False)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("image")
+    ap.add_argument("--demo", action="store_true")
+    ap.add_argument("--key-from-env-file", help="also search for the API_KEY value in this env file")
+    ap.add_argument("--upstream-image", default="python:3.11-slim")
+    args = ap.parse_args()
+
+    keys: list[bytes] = []
+    if args.key_from_env_file:
+        with open(args.key_from_env_file, encoding="utf-8") as f:
+            m = re.search(r"^API_KEY=(\S+)$", f.read(), re.M)
+        if m:
+            keys.append(m.group(1).encode())
+            print(f"also searching for the real key from {args.key_from_env_file} (sha256 {h12(m.group(1))}, value not printed)")
+    (check_demo if args.demo else lambda i, k: check_self_hosted(i, k, args.upstream_image))(args.image, keys)
+    print("\nFAILED: " + "; ".join(failures) if failures else "\nAll checks passed.")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

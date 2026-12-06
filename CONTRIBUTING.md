@@ -29,13 +29,15 @@ curl -X POST http://localhost:8000/api/v1/scans/ \
   -d '{"target": "juice-shop"}'
 ```
 
+**Frontend with hot reload.** The default stack serves the built UI, so UI edits need `docker compose up --build -d`. For live reload use the development setup, `docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d` (Vite dev server at the same `http://localhost:5173`; its proxy adds the API key from `API_KEY`). It is for contributors only: it runs as root and serves unminified source. On Windows bind mounts the file watcher can miss edits; restart the `frontend` container if the page looks stale.
+
 If you want to iterate on the backend outside Docker (faster reload than rebuilding the container), or need any other command — `docker compose down`, running the frontend dev server standalone, etc. — see the Commands section in [CLAUDE.md](CLAUDE.md#5-commands), which is kept as the single source of truth for these so they don't drift out of sync across multiple docs files.
 
 ## Running Tests
 
 ```bash
-cd backend && pytest        # 343 tests
-cd frontend && npm test     # vitest, 41 tests
+cd backend && pytest        # 348 tests
+cd frontend && npm test     # vitest, 50 tests
 ```
 
 The backend suite includes pure-Python unit tests (scoring engines, scanner argv/output-parsing, the intelligence-library schema validator) that need nothing beyond `pip install -r requirements.txt`, plus a real Postgres-backed integration suite (`test_routes.py`, `test_scan_tasks.py`) that spins up a throwaway Postgres container via Docker itself — so **Docker needs to be running and reachable** for the full suite to pass, not just for `docker compose up`. Those specific tests skip automatically (rather than failing) if Docker isn't reachable — for example, if you run `pytest` from inside the `api` container itself, which has no Docker-in-Docker access. Run it on your host, with Docker running, to get the full suite rather than a partial one.

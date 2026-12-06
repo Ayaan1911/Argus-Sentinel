@@ -2,11 +2,10 @@
 # the app's ports left on their default 127.0.0.1 bindings. Replace the name
 # with a domain pointed at that host.
 #
-# Everything goes to the frontend server: it serves the UI and proxies /api,
-# adding the API key itself (frontend/vite.config.js). So whoever gets past
+# Everything goes to the frontend container: its nginx serves the UI and proxies
+# /api, adding the API key itself (frontend/nginx/default.conf.template). So whoever gets past
 # this proxy has full use of the app. basic_auth below is the minimum; do not
 # remove it. Generate the hash with: caddy hash-password
-# Also allow the hostname in Vite (see docker-compose.override.yml.example).
 argus.example.com {
     basic_auth {
         admin REPLACE_WITH_OUTPUT_OF_caddy_hash-password

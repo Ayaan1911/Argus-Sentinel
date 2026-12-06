@@ -119,6 +119,17 @@ async def get_dashboard_stats(db: AsyncSession = Depends(get_db)):
 @router.post("/", response_model=ScanRead)
 @limiter.limit(_scan_rate_limit)
 async def create_scan(request: Request, scan_in: ScanCreate, db: AsyncSession = Depends(get_db)):
+    # The public demo hands back a recent completed scan of the same target
+    # instead of starting one, and that reuse is what keeps visitors within
+    # the shared daily ceiling, so it cannot be skipped there. Refused before
+    # anything is counted, queued or stored; the per-IP rate limit above has
+    # already counted the request.
+    if scan_in.force_rescan and settings.DEMO_MODE:
+        raise HTTPException(
+            status_code=403,
+            detail="Rescanning is disabled in the public demo; the previous result is reused for 24 hours.",
+        )
+
     # scan_in.target is already normalized by the ScanCreate validator, so this
     # is a plain equality check — no need to re-normalize here.
 

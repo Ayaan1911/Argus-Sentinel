@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Loader2, AlertTriangle, AlertCircle, Info, ArrowRight, ShieldAlert, ShieldCheck, GitCompare, ChevronDown, ChevronUp } from 'lucide-react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Loader2, AlertTriangle, AlertCircle, Info, ArrowRight, ShieldAlert, ShieldCheck, GitCompare, ChevronDown, ChevronUp, RotateCw } from 'lucide-react';
 import client from '../api/client';
 import SeverityBadge from '../components/SeverityBadge';
 import StatusPill from '../components/StatusPill';
@@ -11,11 +11,30 @@ import ScanComparison from '../components/ScanComparison';
 import SafeLink from '../components/SafeLink';
 
 const PAGE_SIZE = 50;
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 const STAGE_ORDER = ['subfinder', 'httpx', 'nmap', 'nuclei'];
 const STAGE_LABELS = { subfinder: 'Subfinder', httpx: 'Httpx', nmap: 'Nmap', nuclei: 'Nuclei' };
 const STAGE_TYPE = { subfinder: 'subdomain', httpx: 'technology', nmap: 'port', nuclei: 'vulnerability' };
 
-function StageStatusBar({ stageStatus, findings, summary }) {
+// Why discovered hosts were held back from a scanner (scan_tasks._scope_reason).
+const DROP_REASONS = {
+  blocked_address: 'resolved to a blocked address',
+  unresolvable: 'did not resolve',
+  out_of_scope: "outside the target's domain",
+  invalid: 'not a valid host',
+};
+
+// "3 hosts dropped: 2 resolved to a blocked address, 1 did not resolve", or
+// null when the stage dropped nothing. Unknown reason codes show as sent.
+export function describeDropped(dropped) {
+  const count = Number(dropped?.count);
+  if (!Number.isFinite(count) || count <= 0) return null;
+  const reasons = Object.entries(dropped.reasons || {})
+    .map(([code, n]) => `${n} ${DROP_REASONS[code] || String(code).replace(/_/g, ' ')}`);
+  return `${count} ${count === 1 ? 'host' : 'hosts'} dropped${reasons.length ? `: ${reasons.join(', ')}` : ''}`;
+}
+
+export function StageStatusBar({ stageStatus, findings, summary }) {
   if (!stageStatus || Object.keys(stageStatus).length === 0) return null;
   return (
     <div className="editorial-stages-status">
@@ -28,6 +47,7 @@ function StageStatusBar({ stageStatus, findings, summary }) {
         const partialReason = s.timed_out ? 'timed out, partial results'
           : s.stopped_early ? 'stopped early: host error limit reached' : null;
         const pill = partialReason ? 'partial' : isOk ? 'success' : 'failed';
+        const droppedText = describeDropped(s.dropped);
         return (
           <div
             key={stage}
@@ -40,6 +60,11 @@ function StageStatusBar({ stageStatus, findings, summary }) {
                 ? `${count} found (${partialReason})`
                 : isOk ? `${count} found` : `${s.status}${s.detail ? ` (${s.detail})` : ''}`}
             </StatusPill>
+            {droppedText && (
+              <span title="These hosts were found by subfinder but not scanned: their addresses were checked again just before this tool ran.">
+                <StatusPill status="partial">{droppedText}</StatusPill>
+              </span>
+            )}
           </div>
         );
       })}
@@ -57,8 +82,18 @@ export function nextPollDelay(elapsedMs) {
   return 10000;                          // 2min+: every 10s
 }
 
+// Remount per scan, so opening another scan (Rescan, a comparison link) never
+// shows the previous scan's findings while the new one loads.
 export default function ScanDetail() {
   const { scan_id } = useParams();
+  return <ScanDetailView key={scan_id} />;
+}
+
+function ScanDetailView() {
+  const { scan_id } = useParams();
+  const navigate = useNavigate();
+  const [rescanning, setRescanning] = useState(false);
+  const [rescanError, setRescanError] = useState('');
   const [scanMeta, setScanMeta] = useState(null); // { target, audience } — from the lightweight status poll
   const [summary, setSummary] = useState(null);
   const [findings, setFindings] = useState([]);
@@ -105,6 +140,25 @@ export default function ScanDetail() {
       } catch (histErr) {
         console.error("Failed to fetch scan history", histErr);
       }
+    }
+  };
+
+  // Starts a fresh scan of the same target and audience, skipping the API's
+  // 24 h reuse of a completed scan. Self-hosted only: the public demo's API
+  // refuses it (that reuse protects the shared daily ceiling).
+  const handleRescan = async () => {
+    if (rescanning) return;
+    setRescanning(true);
+    setRescanError('');
+    try {
+      const res = await client.post('/scans/', {
+        target: scanMeta.target, audience: scanMeta.audience, force_rescan: true,
+      });
+      navigate(`/scan/${res.data.id}`);
+    } catch (err) {
+      setRescanError('Could not start a new scan. Try again.');
+    } finally {
+      setRescanning(false);
     }
   };
 
@@ -234,7 +288,13 @@ export default function ScanDetail() {
           <div className="editorial-page-title-row">
             <h1>{scanMeta.target}</h1>
             <StatusPill status={status} />
+            {!DEMO_MODE && TERMINAL_STATUSES.includes(status) && (
+              <button type="button" className="editorial-button" onClick={handleRescan} disabled={rescanning}>
+                <RotateCw size={14} aria-hidden="true" /> {rescanning ? 'Starting...' : 'Rescan'}
+              </button>
+            )}
           </div>
+          {rescanError && <div className="editorial-alert" role="alert">{rescanError}</div>}
           <p>Audience profile: <span className="capitalize">{(scanMeta.audience || '').replace('_', ' ')}</span></p>
         </div>
       </div>

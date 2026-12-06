@@ -1,0 +1,36 @@
+# Rendered at container start by the image's envsubst step; only variables that
+# exist in the environment are substituted, so nginx's own $variables are safe.
+# API_KEY and API_UPSTREAM come from the container's environment.
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # The API takes small JSON bodies (a scan target and audience).
+    client_max_body_size 64k;
+
+    # Looked up again as the api container's address changes.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+
+    location /api/ {
+        set $api_upstream ${API_UPSTREAM};
+        proxy_pass $api_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        # proxy_set_header replaces whatever the browser sent under this name,
+        # so a client cannot choose the key the API sees.
+        proxy_set_header X-API-Key "${API_KEY}";
+        proxy_connect_timeout 5s;
+        # Longer than the browser's own 15 s request timeout.
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
