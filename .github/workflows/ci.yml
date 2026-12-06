@@ -35,7 +35,7 @@ jobs:
         run: docker info
       - name: Check public demo isolation
         run: |
-          cp .env.example .env
+          bash scripts/setup.sh
           DEMO_DOMAIN=demo.example.com docker compose -f docker-compose.yml -f docker-compose.demo.yml config --format json | python scripts/check_demo_compose.py
       - name: Check for Python errors
         run: ruff check backend/app backend/tests scripts --select E9,F63,F7,F82
@@ -87,6 +87,7 @@ jobs:
           docker build -t argus-backend:ci backend   # api and worker both run this image
           docker build -t argus-frontend:ci frontend
           docker build -t argus-frontend-demo:ci -f frontend/Dockerfile.demo frontend
+          docker build -t argus-egress-guard:ci egress-guard
       - name: Check the frontend images keep the API key out of the browser (layers, served files, proxy, refusal to start)
         run: |
           python3 scripts/check_frontend_image.py argus-frontend:ci
@@ -102,11 +103,72 @@ jobs:
       - name: Scan with Trivy
         run: |
           mkdir -p trivy
-          for img in argus-backend argus-frontend argus-frontend-demo; do
+          for img in argus-backend argus-frontend argus-frontend-demo argus-egress-guard; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/trivy:/out"               "$TRIVY" image --quiet --format json --output "/out/$img.json" "$img:ci"
           done
       - name: Report, and fail on CRITICAL
         run: >
           python3 scripts/trivy_gate.py api+worker=trivy/argus-backend.json
           frontend=trivy/argus-frontend.json frontend-demo=trivy/argus-frontend-demo.json
+          egress-guard=trivy/argus-egress-guard.json
           | tee -a "$GITHUB_STEP_SUMMARY"
+
+  egress-guard:
+    # Brings the real stack up on a Linux runner and checks the worker's
+    # firewall from inside it (audit AS-3): metadata, loopback, private ranges
+    # and the Docker gateway refused over IPv4 and IPv6; Redis, Postgres, the
+    # target, DNS and the internet still reachable; nmap still does a SYN scan;
+    # the worker cannot change the rules; and it does not start if they fail to load.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Create .env with generated keys and passwords
+        run: bash scripts/setup.sh
+      - name: Start the self-hosted stack
+        run: docker compose up --build -d --wait
+      - name: Check the worker's firewall (self-hosted)
+        run: >
+          python3 scripts/check_egress_guard.py
+          --worker "$(docker compose ps -q worker)" --guard "$(docker compose ps -q egress-guard)"
+          --isolated "$(docker compose ps -q api),$(docker compose ps -q db),$(docker compose ps -q redis),$(docker compose ps -q frontend)"
+      - name: Start the public demo stack
+        run: |
+          docker compose down -v
+          DEMO_DOMAIN=localhost docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d --wait
+      - name: Check the worker's firewall (demo, no route out)
+        run: >
+          python3 scripts/check_egress_guard.py --no-internet --peers api:8000
+          --worker "$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q worker)"
+          --guard "$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q egress-guard)"
+          --isolated "$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q api),$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q db),$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q redis)"
+        env:
+          DEMO_DOMAIN: localhost
+      - name: The worker does not start when the rules cannot be loaded
+        env:
+          DEMO_DOMAIN: localhost
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v
+          cat > "$RUNNER_TEMP/broken.yml" <<'EOF'
+          services:
+            egress-guard:
+              environment:
+                EGRESS_ALLOW: "redis:6379 no-such-service:1"
+          EOF
+          if docker compose -f docker-compose.yml -f "$RUNNER_TEMP/broken.yml" up -d --wait worker; then
+            echo "the worker started without a firewall"; exit 1
+          fi
+          test "$(docker compose -f docker-compose.yml -f "$RUNNER_TEMP/broken.yml" ps -a --format '{{.State}}' worker)" = created
+      - name: Logs of the guard and worker on failure
+        if: failure()
+        run: |
+          docker ps -a --format '{{.Names}} {{.Status}}'
+          for c in $(docker ps -aq --filter name=egress-guard --filter name=worker); do docker logs --tail 60 "$c" 2>&1 | grep -v -i -e password -e redis://; done
+      - name: Clean up
+        if: always()
+        env:
+          DEMO_DOMAIN: localhost
+        run: docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v || true
+

@@ -11,7 +11,7 @@ bash scripts/setup.sh
 docker compose up --build -d
 ```
 
-That's it — `scripts/setup.sh` creates `.env` from `.env.example` with a randomly generated `API_KEY` and `SECRET_KEY`, so there's nothing left to manually edit for local dev. It won't touch `.env` if it already exists (safe to re-run). Never put the key in a `VITE_*` variable: the frontend server adds it server-side, and refuses to start if `VITE_API_KEY` is set. Requires Docker and the Compose plugin (`docker compose version` to confirm you have both) — that's the one real prerequisite this doesn't install for you.
+That's it — `scripts/setup.sh` creates `.env` from `.env.example` with a randomly generated `API_KEY`, `SECRET_KEY`, `POSTGRES_PASSWORD` and `REDIS_PASSWORD`, so there's nothing left to manually edit for local dev. It won't touch `.env` if it already exists (safe to re-run). Never put the key in a `VITE_*` variable: the frontend server adds it server-side, and refuses to start if `VITE_API_KEY` is set. Requires Docker and the Compose plugin (`docker compose version` to confirm you have both) — that's the one real prerequisite this doesn't install for you.
 
 Once it's up (both ports are bound to `127.0.0.1`; Juice Shop, Postgres and Redis are not published, see `docker-compose.override.yml.example` to change that):
 
