@@ -1,0 +1,7 @@
+# Test and tooling packages. Not installed in any image (audit SC-3, SC-5).
+-r requirements.txt
+pytest>=9.0.3
+pytest-cov
+httpx2
+ruff
+pip-audit

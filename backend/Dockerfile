@@ -3,8 +3,10 @@
 # nmap.org/dist/sigs for nmap). To upgrade: change the version and its hash
 # together, then rebuild.
 
+# The python base is pinned by digest (Dependabot's docker ecosystem proposes
+# updates); the runtime stage still runs `apt-get upgrade` for newer OS fixes.
 # --- Stage 1: ProjectDiscovery binaries and nuclei-templates ----------------
-FROM python:3.11-slim AS fetch
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS fetch
 
 ARG SUBFINDER_VERSION=2.17.0
 ARG SUBFINDER_SHA256=a39c3e5c7a26ef3c430915c4d6cbf7716a00f26769a75e9405aba796142eba37
@@ -41,7 +43,7 @@ RUN set -eu; mkdir -p /out/bin; \
 # --- Stage 2: nmap from the upstream source release -------------------------
 # Debian ships an older nmap; the bundled libraries keep the runtime image free
 # of a compiler and extra -dev packages.
-FROM python:3.11-slim AS nmap
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS nmap
 
 ARG NMAP_VERSION=7.993
 ARG NMAP_SHA256=270e55f04915bfcecb5db8feb959d4c5ba86a48c094520a4f1c07571e1c79c59
@@ -61,7 +63,7 @@ RUN set -eu; \
     make install >/dev/null
 
 # --- Runtime -----------------------------------------------------------------
-FROM python:3.11-slim
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
 
 WORKDIR /app
 
@@ -93,7 +95,7 @@ ENV NMAP_PRIVILEGED=1
 COPY requirements.txt .
 # setuptools upgrade: the base image's copy vendors vulnerable wheel and
 # jaraco.context releases.
-RUN pip install --no-cache-dir --upgrade setuptools && pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade setuptools && pip install --no-cache-dir --require-hashes -r requirements.txt
 
 COPY . .
 RUN chmod +x start.sh \

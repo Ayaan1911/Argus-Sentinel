@@ -1,0 +1,22 @@
+# Weekly update PRs for everything that is pinned: Python (hashed lockfile),
+# npm, the Dockerfile base images (pinned by digest) and the workflow's actions
+# (pinned by SHA). Each PR runs the full CI, including the Trivy gate.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: docker
+    directory: /backend
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /frontend
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

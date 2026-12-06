@@ -1,0 +1,18 @@
+# Direct runtime dependencies. requirements.txt is generated from this file
+# (versions and hashes), see the command at the top of that file.
+fastapi
+uvicorn[standard]
+sqlalchemy[asyncio]
+asyncpg
+alembic
+pydantic-settings
+celery[redis]
+redis
+python-dotenv
+psycopg[binary]
+slowapi
+dnspython
+jsonschema
+defusedxml
+# scripts/check_passive_scope.py --static reads template YAML (also an extra of uvicorn[standard])
+pyyaml
