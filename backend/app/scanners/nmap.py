@@ -73,13 +73,20 @@ def _parse_auth_signals(scripts: dict) -> dict:
     return signals
 
 
+# Everything nmap is told except its targets. A constant: no option is built from
+# user, scanner or network input (audit N-1: a user-controlled option such as
+# --send-eth would step around the egress guard). Targets follow "--", after which
+# nmap reads every word as a host name, never as an option.
+NMAP_ARGV = (
+    "/usr/local/bin/nmap", "-sV", "--script=default,ssh-auth-methods,banner,redis-info",
+    "-T4", "--open", "-oX", "-",
+)
+
+
 async def run(targets: list[str]) -> tuple[list[dict], dict]:
     hostnames = [normalize_target(t) for t in targets]
     logger.info(f"Starting nmap scan for {len(hostnames)} target(s)")
-    command = [
-        "/usr/local/bin/nmap", "-sV", "--script=default,ssh-auth-methods,banner,redis-info",
-        "-T4", "--open", "-oX", "-", "--", *hostnames,
-    ]
+    command = [*NMAP_ARGV, "--", *hostnames]
     findings = []
 
     stdout, stderr, status = await run_subprocess(command, timeout=300)
