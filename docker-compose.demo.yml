@@ -1,22 +1,17 @@
 # Public demo overlay. Requires Compose 2.24.4+ for !override.
 # docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
+# Networks (docker-compose.yml): db and redis are on `data`, Juice Shop alone on `target`, the
+# frontend on `web`, the API on `web` and `data`. The only change here is that the guard has no
+# `egress` network.
 services:
-  db:
-    networks: [private]
-
-  redis:
-    networks: [private]
-
   juice-shop:
     ports: !override []
-    # Alone on `target`, which only the egress guard (so the worker) joins.
-    networks: !override [target]
 
   egress-guard:
     # Both networks are internal (no external gateway), so the worker has no
     # route to a public or metadata IP at all; the guard's firewall is the
     # second layer, the same one the self-hosted stack runs.
-    networks: !override [private, target]
+    networks: !override [data, target]
 
   worker:
     # network_mode: service:egress-guard (docker-compose.yml): no networks of
@@ -29,7 +24,6 @@ services:
 
   api:
     ports: !override []
-    networks: [private, web]
     volumes: !override
       - ./argus-intelligence:/argus-intelligence:ro
     environment:
@@ -38,7 +32,7 @@ services:
       ENVIRONMENT: production
     # Trust forwarded addresses from Caddy only, even though other services
     # on the private network can also reach the API.
-    command: ["/bin/sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips 172.31.245.254"]
+    command: ["/bin/sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips ${DEMO_SUBNET_PREFIX:-172.31.245}.254"]
 
   frontend:
     build:
@@ -50,7 +44,6 @@ services:
     # Static nginx build: no proxy, no key. Drop the self-hosted proxy's
     # API_KEY so the demo frontend container never holds it.
     environment: !reset {}
-    networks: [web]
 
   caddy:
     image: caddy:2-alpine
@@ -75,16 +68,17 @@ services:
       - caddy_config:/config
     networks:
       web:
-        ipv4_address: 172.31.245.254
+        ipv4_address: ${DEMO_SUBNET_PREFIX:-172.31.245}.254
     depends_on: [api, frontend]
 
 networks:
-  private:
-    internal: true
   web:
     ipam:
       config:
-        - subnet: 172.31.245.0/24
+        # Fixed so the API can trust forwarded addresses from Caddy alone. Set
+        # DEMO_SUBNET_PREFIX (the first three octets, default 172.31.245) to run a
+        # second demo stack on the same host or if the range is taken.
+        - subnet: ${DEMO_SUBNET_PREFIX:-172.31.245}.0/24
 
 volumes:
   caddy_data:

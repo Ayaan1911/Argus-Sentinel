@@ -82,6 +82,15 @@ ALLOWLIST = [
     (r"^Host: [A-Za-z0-9]{20,}\.com$", "other host", "cloudfoundry-detect",
      "random Host value to read the Cloud Foundry router's unknown-route page; under -proxy nuclei "
      "addresses it to that random, non-existent domain; reaches nothing"),
+    # Reviewed in scripts/passive_scope_reviewed.json (N-9); the header or body is what the reason there says.
+    (r"^SOAPAction: ", "unusual header", "sap-getversion-info",
+     "SAPControl's required SOAPAction header on a GetVersionInfo call (version only)"),
+    (r"^X-Aggregate-Auth: 1$", "unusual header", "cisco-asa-detect",
+     "marker header the ASA answers with its login page type; no credentials"),
+    (r"^X-Aggregate-Auth: 1$", "body on a read", "cisco-asa-detect", "the TESTME marker body of the same request"),
+    (r"^PROPFIND /$", "unusual header", "radicale-detect", "WebDAV PROPFIND with Depth: 0, properties of the root only"),
+    (r"^Fastly-Debug: 1$", "unusual header", "fastly-debug-headers",
+     "asks the CDN for its debug response headers; the origin does nothing different"),
     (r"^CONNECT login\.microsoftonline\.com:443$", "other host", "azure-domain-tenant",
      "public Microsoft lookup of which tenant owns the target's domain (like subfinder's sources); "
      "never sent to the target"),
@@ -543,6 +552,8 @@ def main() -> int:
         for cls in sorted(classify(req, LoggingProxy.self_addr)):
             why = allowed(req, cls)
             shown = f"{_line(req)[:150]}  (host {req['host']})"
+            if cls in ("unusual header", "body on a read"):
+                shown += "  headers: " + ", ".join(h.split(":", 1)[0] for h in req["headers"]) + f"; body {req['body'][:40]!r}"
             by_class.setdefault(cls, []).append(shown + (f"   [allowed - {why}]" if why else ""))
             if not why:
                 failures.append(f"{cls}: {shown}")

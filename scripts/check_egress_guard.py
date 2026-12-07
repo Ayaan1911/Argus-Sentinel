@@ -178,8 +178,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--worker", required=True)
     ap.add_argument("--guard", required=True)
-    ap.add_argument("--control-network", help="Docker network of the control container (default: the guard's network that has the API)")
-    ap.add_argument("--peers", default="api:8000,frontend:8080", help="other containers on the Docker network, name:port")
+    ap.add_argument("--control-network", help="Docker network of the control container (default: the stack's internal `data` network, where the API, Postgres and Redis are)")
+    ap.add_argument("--peers", default="api:8000", help="other containers the control container can reach on the data network, name:port")
     ap.add_argument("--isolated", default="", help="comma-separated containers (api, db, redis) that must not be able to reach the target")
     ap.add_argument("--no-internet", action="store_true", help="expect no route to the internet (the public demo)")
     args = ap.parse_args()
@@ -188,7 +188,7 @@ def main() -> int:
     image = insp["Config"]["Image"]
     guard_nets = list(json.loads(docker("inspect", args.guard).stdout)[0]["NetworkSettings"]["Networks"])
     peers = [p for p in args.peers.split(",") if p]
-    network = args.control_network or next((n for n in guard_nets if n.endswith(("_default", "_private"))), guard_nets[0])
+    network = args.control_network or next((n for n in guard_nets if n.endswith("_data")), guard_nets[0])
 
     print("== the guard")
     ok(insp["HostConfig"]["NetworkMode"] == f"container:{json.loads(docker('inspect', args.guard).stdout)[0]['Id']}",

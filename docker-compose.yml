@@ -1,6 +1,8 @@
 services:
   db:
     image: postgres:15-alpine
+    # Only on `data` (internal): the frontend, Juice Shop and the internet cannot reach it.
+    networks: [data]
     # The postgres user from the start, so the entrypoint never needs root, and
     # no capabilities. The data volume already belongs to this user (the image
     # creates it that way).
@@ -29,6 +31,7 @@ services:
 
   redis:
     image: redis:7-alpine
+    networks: [data]
     user: redis
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -68,6 +71,8 @@ services:
   api:
     build:
       context: ./backend
+    # `web` is shared with the frontend only; `data` with Postgres, Redis and the worker's guard.
+    networks: [web, data]
     # Loopback only. To serve beyond this machine see
     # docker-compose.override.yml.example.
     ports:
@@ -162,7 +167,9 @@ services:
   egress-guard:
     build:
       context: ./egress-guard
-    networks: [default, target]
+    # data: Redis and Postgres; target: Juice Shop; egress: the only route to the internet.
+    # The worker uses this namespace and nothing else.
+    networks: [data, target, egress]
     environment:
       EGRESS_ALLOW: "redis:6379 db:5432 juice-shop:*"
     cap_drop: [ALL]
@@ -192,6 +199,8 @@ services:
   frontend:
     build:
       context: ./frontend
+    # Shares a network with the API only (not with Postgres, Redis, Juice Shop or the worker).
+    networks: [web]
     # Container port 8080 (nginx-unprivileged). Same host address as ever.
     ports:
       - "127.0.0.1:5173:8080"
@@ -218,10 +227,19 @@ services:
       timeout: 3s
       retries: 5
 
+# Four networks, so each container reaches only what it needs (audit N-4):
+#   web     frontend, api                        (the frontend's only network; published ports ride on it)
+#   data    api, db, redis, egress-guard         (internal: no route to the host or the internet)
+#   target  juice-shop, egress-guard             (internal)
+#   egress  egress-guard                         (the only route out, used by the worker's scans)
+# scripts/check_network_paths.py tries each path from inside each container.
 networks:
-  # Holds Juice Shop and the egress guard only; no route to the host or the internet.
+  web: {}
+  data:
+    internal: true
   target:
     internal: true
+  egress: {}
 
 volumes:
   postgres_data:
