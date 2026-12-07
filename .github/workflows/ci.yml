@@ -170,6 +170,13 @@ jobs:
           DEMO_DOMAIN: localhost
       - name: Check every network path between the containers (demo)
         run: python3 scripts/check_network_paths.py --demo --project "$(basename "$PWD" | tr A-Z a-z)"
+      - name: The demo's Caddy sends the seven security headers once each, on the API and the UI
+        run: |
+          for path in /health /api/v1/scans/ /; do
+            n=$(curl -sk -D- -o /dev/null "https://localhost$path" | tr -d '' | grep -ic -e '^content-security-policy:' -e '^x-content-type-options:' -e '^x-frame-options:' -e '^referrer-policy:' -e '^permissions-policy:' -e '^cross-origin-opener-policy:' -e '^cross-origin-resource-policy:')
+            echo "$path: $n of the seven headers"
+            test "$n" = 7
+          done
       - name: Logs of the guard and worker on failure
         if: failure()
         run: |

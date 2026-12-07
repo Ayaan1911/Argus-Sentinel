@@ -1,14 +1,16 @@
-(api_headers) {
-    # The same seven headers on every API response, whatever the API sends (audit AS-9);
-    # `header` replaces an upstream's value. The UI's headers come from its own nginx.
-    header {
-        Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
-        X-Content-Type-Options "nosniff"
-        X-Frame-Options "DENY"
-        Referrer-Policy "no-referrer"
-        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
-        Cross-Origin-Opener-Policy "same-origin"
-        Cross-Origin-Resource-Policy "same-origin"
+(api_proxy) {
+    # The same seven headers on every API response, whatever the API sends (audit AS-9):
+    # header_down replaces the upstream's value, so each appears once. (A plain `header`
+    # block would add a second copy.) The UI's headers come from its own nginx.
+    reverse_proxy api:8000 {
+        header_up X-Forwarded-For {remote_host}
+        header_down Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+        header_down X-Content-Type-Options "nosniff"
+        header_down X-Frame-Options "DENY"
+        header_down Referrer-Policy "no-referrer"
+        header_down Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+        header_down Cross-Origin-Opener-Policy "same-origin"
+        header_down Cross-Origin-Resource-Policy "same-origin"
     }
 }
 
@@ -17,17 +19,11 @@
     header Strict-Transport-Security "max-age=31536000"
 
     handle /api/* {
-        import api_headers
-        reverse_proxy api:8000 {
-            header_up X-Forwarded-For {remote_host}
-        }
+        import api_proxy
     }
 
     handle /health {
-        import api_headers
-        reverse_proxy api:8000 {
-            header_up X-Forwarded-For {remote_host}
-        }
+        import api_proxy
     }
 
     handle {
