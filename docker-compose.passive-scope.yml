@@ -27,7 +27,7 @@ services:
     pids_limit: 2048
 
   juice-shop:
-    image: bkimminich/juice-shop
+    image: bkimminich/juice-shop:latest@sha256:877fc77b12d72b42e486eb09b6b1711cc56514306d92006b284e7e7cf076a809
     networks: [scope]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

@@ -1,5 +1,5 @@
 # Weekly update PRs for everything that is pinned: Python (hashed lockfile),
-# npm, the Dockerfile base images (pinned by digest) and the workflow's actions
+# npm, the Dockerfile base images and the compose files' images (all pinned by digest) and the workflow's actions
 # (pinned by SHA). Each PR runs the full CI, including the Trivy gate.
 version: 2
 updates:
@@ -19,6 +19,11 @@ updates:
     schedule: { interval: weekly }
   - package-ecosystem: docker
     directory: /egress-guard
+    schedule: { interval: weekly }
+  # The images the compose files pull (Postgres, Redis, Juice Shop; Caddy in the demo overlay),
+  # pinned by digest in the files themselves (audit N-13).
+  - package-ecosystem: docker-compose
+    directory: /
     schedule: { interval: weekly }
   - package-ecosystem: github-actions
     directory: /
