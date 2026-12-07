@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from sqlalchemy import text
 
 from app.scanners.processor import stored_raw_data
@@ -125,6 +126,41 @@ def test_cleanup_script_strips_old_rows_and_is_idempotent(clean_db, monkeypatch,
         rows = conn.execute(text("SELECT raw_data::text FROM findings WHERE scan_id = :id"),
                             {"id": scan_id}).scalars().all()
     _assert_clean("\n".join(rows), "the database after cleanup")
+
+
+def test_vacuum_removes_old_row_versions_from_the_table(clean_db, monkeypatch, capsys):
+    """After --apply a plain UPDATE leaves the old content in the heap; --vacuum rewrites the table without it (N-12)."""
+    from app.config import settings
+    from sqlalchemy import text
+    engine = clean_db["sync_engine"]
+    scan_id = _scan(engine)
+    marker = "VACUUM-TEST-MARKER-" + "x" * 24
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE findings SET raw_data = CAST(:r AS jsonb) WHERE type = 'vulnerability'"),
+                     {"r": json.dumps({**NUCLEI_MATCH, "extracted-results": [marker]})})
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import strip_scanner_content
+
+    def in_table_file() -> bool:  # the heap file itself, as the server has it on disk
+        with engine.begin() as conn:
+            conn.execute(text("CHECKPOINT"))
+            data = conn.execute(text("SELECT pg_read_binary_file(pg_relation_filepath('findings'))")).scalar()
+        return marker.encode() in bytes(data)
+
+    monkeypatch.setattr(settings, "DATABASE_URL", engine.url.render_as_string(hide_password=False))
+    monkeypatch.setattr(sys, "argv", ["strip_scanner_content.py", "--apply"])
+    strip_scanner_content.main()
+    assert "stripped: 1 (applied)" in capsys.readouterr().out
+    assert in_table_file(), "the old row version is still in the table file after a plain UPDATE"
+
+    monkeypatch.setattr(sys, "argv", ["strip_scanner_content.py", "--apply", "--vacuum"])
+    strip_scanner_content.main()
+    assert "vacuumed:" in capsys.readouterr().out
+    assert not in_table_file()
+
+    monkeypatch.setattr(sys, "argv", ["strip_scanner_content.py", "--vacuum"])
+    with pytest.raises(SystemExit):
+        strip_scanner_content.main()  # a dry run has nothing to vacuum
 
 
 def test_stored_raw_data_keeps_what_scoring_and_diff_need():

@@ -74,8 +74,10 @@ curl -X POST http://localhost:8000/api/v1/scans/ \
 > **Upgrading with scans already stored? Strip target content from them.** Scans saved before 2026-12-06 kept Nuclei's full request and response, its extracted values and curl command, and nmap's script output, and the API and the finding page showed them. That can include a secret a template found, such as a `.env` body. New scans keep only the proof. Run this once after upgrading (it is a dry run without `--apply`, and a second run changes nothing):
 >
 > ```bash
-> docker compose run --rm -e PYTHONPATH=/app worker python /scripts/strip_scanner_content.py --apply
+> docker compose run --rm -e PYTHONPATH=/app worker python /scripts/strip_scanner_content.py --apply --vacuum
 > ```
+>
+> `--vacuum` matters on an existing install. An UPDATE in Postgres leaves the old row version in the table file until the table is vacuumed, so without it the content you just stripped is still on disk. `--vacuum` runs `VACUUM FULL` on the findings table, which rewrites it without the old versions (it locks that table while it runs, a second or two on a normal database). It is housekeeping, not forensic erasure: Postgres's write-ahead log may still hold older copies until its segments are recycled, which happens on its own as new ones are written; database backups, volume snapshots and the storage layer underneath are not touched, so purge old backups yourself if they matter.
 
 The two commands above (`scripts/setup.sh`, then `docker compose up`) are how you see Argus Sentinel running — it's self-hosted by design, so there's no hosted instance to visit. Everything below is captured from a real local stack.
 
