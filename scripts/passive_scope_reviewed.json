@@ -1,9 +1,22 @@
 {
- "CVE-2019-5513": {
+ "CVE-2010-1428": {
   "flags": [
-   "method POST"
+   "name says bypass"
   ],
-  "reason": "POSTs a read-only get-configuration request to the Horizon broker; normal-form read of the exposed document"
+  "reason": "GETs four fixed JBoss console pages; the name says bypass because they need no login; no credentials or tricks in the requests"
+ },
+ "CVE-2021-35211": {
+  "flags": [
+   "name says execution",
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "SSH handshake in info mode to read the Serv-U banner; 'execution' in the name is the CVE, nothing is run"
+ },
+ "CVE-2022-21500": {
+  "flags": [
+   "name says bypass"
+  ],
+  "reason": "GETs four fixed Oracle EBS .jsp pages; the name says bypass because they answer without a login; plain reads"
  },
  "CVE-2024-13609": {
   "flags": [
@@ -11,23 +24,30 @@
   ],
   "reason": "payloads are 6 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
  },
- "CVE-2024-48455": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "POSTs the router's own read call (skk_get) that answers without a login"
- },
  "CVE-2024-56512": {
   "flags": [
    "payloads/fuzzing/attack"
   ],
   "reason": "payloads are 2 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
  },
+ "CVE-2024-9014": {
+  "flags": [
+   "name says bypass"
+  ],
+  "reason": "GET /login?next=/ reads pgAdmin's public login page; no credentials sent"
+ },
  "CVE-2025-29925": {
   "flags": [
    "payloads/fuzzing/attack"
   ],
   "reason": "payloads are 2 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "CVE-2025-34291": {
+  "flags": [
+   "header Access-Control-Request-Headers",
+   "header Access-Control-Request-Method"
+  ],
+  "reason": "GET, then an OPTIONS preflight with Origin and Access-Control-Request-* headers: a CORS check, allowed by the rule"
  },
  "CVE-2025-46554": {
   "flags": [
@@ -37,59 +57,66 @@
  },
  "CVE-2025-53364": {
   "flags": [
-   "method POST"
+   "header X-Parse-Application-Id",
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL schema introspection (type names only)"
- },
- "CVE-2025-62126": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "WordPress AJAX action that downloads the plugin's generated Varnish config; a config file, not stored records"
+  "reason": "GraphQL schema introspection (type names only). Re-reviewed 2026-12-07 against the tightened rules: POSTs a GraphQL introspection query ({__schema{types{name}}}) with the app-id header Parse needs; introspection reads the schema, not data"
  },
  "CVE-2026-102878": {
   "flags": [
    "attack-shaped payload: filter bypass",
+   "name says bypass",
    "payloads/fuzzing/attack"
   ],
-  "reason": "CORS check: payloads are Origin header values (foreign URLs, hence the //); only the Origin header is sent, as CLAUDE.md allows"
+  "reason": "CORS check: payloads are Origin header values (foreign URLs, hence the //); only the Origin header is sent, as CLAUDE.md allows. Re-reviewed 2026-12-07 against the tightened rules: GET /ping, and again with a foreign Origin header (a CORS check); the name says bypass for the CORS weakness"
  },
- "CVE-2026-129131": {
+ "CVE-2026-25505": {
   "flags": [
-   "method POST"
+   "name says bypass"
   ],
-  "reason": "POSTs an empty body to a stats endpoint with a CSRF token read from the page; read only"
+  "reason": "GETs two fixed API paths (auth status, system info); the name says bypass because they answer without a login"
  },
  "CVE-2026-33032": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "MCP initialize handshake only; the reply names the server and its version"
+  "reason": "MCP initialize handshake only; the reply names the server and its version. Re-reviewed 2026-12-07 against the tightened rules: POSTs an MCP initialize message with no session to /mcp_message; the endpoint answers 400 (the match), so no session is created and nothing is called"
+ },
+ "CVE-2026-59177": {
+  "flags": [
+   "name says bypass"
+  ],
+  "reason": "GET / only; the name says bypass for what the response reveals"
  },
  "CVE-2026-61560": {
   "flags": [
-   "method POST"
+   "method POST",
+   "name says bypass"
   ],
-  "reason": "POST with no body to the MCP SSE endpoint; the error reply proves it is open, no tool is called"
+  "reason": "POST with no body to the MCP SSE endpoint; the error reply proves it is open, no tool is called. Re-reviewed 2026-12-07 against the tightened rules: GET /health, then a bodiless POST to /messages with a random session id that is expected to fail (400, no transport for that id); nothing is opened or read"
  },
  "CVE-2026-61736": {
   "flags": [
    "attack-shaped payload: filter bypass",
+   "header Access-Control-Request-Headers",
+   "header Access-Control-Request-Method",
    "payloads/fuzzing/attack"
   ],
-  "reason": "CORS check: payloads are Origin header values (foreign URLs, hence the //); only the Origin header is sent, as CLAUDE.md allows"
- },
- "CVE-2026-82456": {
-  "flags": [
-   "method POST"
-  ],
-  "reason": "MCP initialize handshake only; the reply names the server and its version"
+  "reason": "CORS check: payloads are Origin header values (foreign URLs, hence the //); only the Origin header is sent, as CLAUDE.md allows. Re-reviewed 2026-12-07 against the tightened rules: GET, then an OPTIONS preflight with Origin and Access-Control-Request-* headers: a CORS check, allowed by the rule"
  },
  "aem-misc-admin": {
   "flags": [
    "payloads/fuzzing/attack"
   ],
   "reason": "payloads are 9 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "apache-dubbo-unauth": {
+  "flags": [
+   "protocol tcp (not covered by the request dump)"
+  ],
+  "reason": "sends 'help' to Dubbo's text port, which lists the commands"
  },
  "apache-mod-negotiation-listing": {
   "flags": [
@@ -99,9 +126,10 @@
  },
  "apollo-server-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL schema introspection"
+  "reason": "GraphQL schema introspection. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "azure-domain-tenant": {
   "flags": [
@@ -112,9 +140,10 @@
  },
  "besu-server-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "JSON-RPC web3_clientVersion: asks the node for its version"
+  "reason": "JSON-RPC web3_clientVersion: asks the node for its version. Re-reviewed 2026-12-07 against the tightened rules: JSON-RPC web3_clientVersion: version string only"
  },
  "bitbucket-oauth-exposure": {
   "flags": [
@@ -124,9 +153,10 @@
  },
  "blockchain-rpc-debug-exposure": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "debug_traceTransaction with no parameters: the error shows the debug API is enabled; nothing is traced"
+  "reason": "debug_traceTransaction with no parameters: the error shows the debug API is enabled; nothing is traced. Re-reviewed 2026-12-07 against the tightened rules: JSON-RPC debug_traceTransaction with no parameters: the 'missing argument' error proves the method is on; nothing is traced"
  },
  "caobox-cms-detect": {
   "flags": [
@@ -136,15 +166,30 @@
  },
  "chatgpt-web-unauth": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "POSTs {} to the session endpoint, which reports whether auth is required"
+  "reason": "POSTs {} to the session endpoint, which reports whether auth is required. Re-reviewed 2026-12-07 against the tightened rules: POSTs {} to /api/session, which only reports whether authentication is on"
+ },
+ "cisco-asa-detect": {
+  "flags": [
+   "header X-Aggregate-Auth",
+   "request body"
+  ],
+  "reason": "GET / with X-Aggregate-Auth: 1 and a TESTME body; the ASA answers with the type of its login page; no credentials"
+ },
+ "cisco-smi-exposure": {
+  "flags": [
+   "protocol tcp (not covered by the request dump)"
+  ],
+  "reason": "sends Smart Install's hello packet and reads the reply; no configuration command"
  },
  "cobbler-version": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "XML-RPC extended_version call: version only"
+  "reason": "XML-RPC extended_version call: version only. Re-reviewed 2026-12-07 against the tightened rules: XML-RPC extended_version: version information only"
  },
  "codeigniter-env": {
   "flags": [
@@ -158,6 +203,18 @@
   ],
   "reason": "payloads are 5 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
  },
+ "cookies-without-httponly": {
+  "flags": [
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "GETs the page, then script that only inspects the cookies it was sent"
+ },
+ "cookies-without-secure": {
+  "flags": [
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "GETs the page, then script that only inspects the cookies it was sent"
+ },
  "cors-misconfig": {
   "flags": [
    "attack-shaped payload: filter bypass",
@@ -167,9 +224,10 @@
  },
  "csrf-guard-detect": {
   "flags": [
+   "header OWASP-CSRFTOKEN",
    "method POST"
   ],
-  "reason": "fetches CSRFGuard's JavaScript servlet with the token it hands out; read only"
+  "reason": "fetches CSRFGuard's JavaScript servlet with the token it hands out; read only. Re-reviewed 2026-12-07 against the tightened rules: GETs the CSRFGuard script, then POSTs back the token it was given to the same servlet; reads only, no state changes"
  },
  "deployment-ini": {
   "flags": [
@@ -184,11 +242,37 @@
   ],
   "reason": "empty POST, no credentials: Django's CSRF error page shows whether debug mode is on"
  },
+ "dlink-config-dump": {
+  "flags": [
+   "name says bypass"
+  ],
+  "reason": "GET of one fixed CGI path; the name says dump for what the file contains"
+ },
+ "drupal7-elfinder-rce": {
+  "flags": [
+   "name says execution",
+   "name says rce"
+  ],
+  "reason": "GET of connector.php with no parameters; the name says rce for the CVE, nothing is executed"
+ },
+ "eol-openssh-debian": {
+  "flags": [
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "SSH handshake in info mode: reads the server's banner and key-exchange offer; no login"
+ },
  "erigon-server-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "JSON-RPC web3_clientVersion: asks the node for its version"
+  "reason": "JSON-RPC web3_clientVersion: asks the node for its version. Re-reviewed 2026-12-07 against the tightened rules: JSON-RPC web3_clientVersion: version string only"
+ },
+ "erlang-daemon": {
+  "flags": [
+   "protocol tcp (not covered by the request dump)"
+  ],
+  "reason": "EPMD names request: lists registered node names"
  },
  "error-logs": {
   "flags": [
@@ -196,17 +280,41 @@
   ],
   "reason": "payloads are 29 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
  },
+ "exposed-dockerd": {
+  "flags": [
+   "protocol tcp (not covered by the request dump)"
+  ],
+  "reason": "GET /_ping: the rule's own example"
+ },
  "exposed-pki-cert": {
   "flags": [
    "payloads/fuzzing/attack"
   ],
   "reason": "payloads are 10 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
  },
+ "exposed-redis": {
+  "flags": [
+   "protocol tcp (not covered by the request dump)"
+  ],
+  "reason": "INFO then QUIT: the rule's own example"
+ },
+ "fastly-debug-headers": {
+  "flags": [
+   "header Fastly-Debug"
+  ],
+  "reason": "GET / with Fastly-Debug: 1; the CDN adds debug response headers, and the origin does nothing different"
+ },
  "flexmls-idx-detect": {
   "flags": [
    "payloads/fuzzing/attack"
   ],
   "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "ganglia-xml-grid-monitor": {
+  "flags": [
+   "protocol tcp (not covered by the request dump)"
+  ],
+  "reason": "sends a blank line; the daemon publishes its XML state to anyone who connects"
  },
  "generic-env": {
   "flags": [
@@ -216,9 +324,10 @@
  },
  "geth-server-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "JSON-RPC web3_clientVersion: asks the node for its version"
+  "reason": "JSON-RPC web3_clientVersion: asks the node for its version. Re-reviewed 2026-12-07 against the tightened rules: JSON-RPC web3_clientVersion: version string only"
  },
  "github-workflows-disclosure": {
   "flags": [
@@ -228,149 +337,178 @@
  },
  "graphql-alias-batching": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "one query of aliased __typename fields: checks batching support, reads no data"
+  "reason": "one query of aliased __typename fields: checks batching support, reads no data. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-apiforwp-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-apollo-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-ariadne-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-array-batching": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "array of two __typename-only operations (the mutation selects only __typename, changing nothing)"
+  "reason": "array of two __typename-only operations (the mutation selects only __typename, changing nothing). Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-detect": {
   "flags": [
    "method POST",
-   "payloads/fuzzing/attack"
+   "payloads/fuzzing/attack",
+   "request body"
   ],
-  "reason": "GraphQL introspection (queryType name) over a fixed list of common GraphQL paths"
+  "reason": "GraphQL introspection (queryType name) over a fixed list of common GraphQL paths. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-dianajl-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-field-suggestion": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL query with an unknown field; the suggestion error discloses schema names, no data"
+  "reason": "GraphQL query with an unknown field; the suggestion error discloses schema names, no data. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-flutter-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-go-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-gqlgen-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-graphene-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-hasura-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-hypergraphql-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-java-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-juniper-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-php-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-ruby-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-sangria-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-strawberry-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-tartiflette-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "graphql-wpgraphql-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read"
+  "reason": "GraphQL engine fingerprint: one small or malformed query whose error message names the engine; no data read. Re-reviewed 2026-12-07 against the tightened rules: GraphQL: well-formed request with __typename, an introspection query or a deliberately invalid keyword to read the engine's error format; no data is queried"
  },
  "http-etcd-unauthenticated-api-v3": {
   "flags": [
    "login/registration flow",
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "etcd /v3/auth/status: status only (is auth enabled)"
+  "reason": "etcd /v3/auth/status: status only (is auth enabled). Re-reviewed 2026-12-07 against the tightened rules: POSTs {} to /v3/auth/status: authentication status only, no keys are read"
  },
  "jolokia-info-disclosure": {
   "flags": [
    "payloads/fuzzing/attack"
   ],
   "reason": "payloads are 10 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "jupyter-ipython-unauth": {
+  "flags": [
+   "name says bypass"
+  ],
+  "reason": "GET /ipython/tree; the name says bypass because it answers without a login"
  },
  "laravel-debug-infoleak": {
   "flags": [
@@ -386,9 +524,22 @@
  },
  "manticore-unauth": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "SHOW STATUS: status only"
+  "reason": "SHOW STATUS: status only. Re-reviewed 2026-12-07 against the tightened rules: POSTs SHOW STATUS: status information only, which the rule allows"
+ },
+ "mdns-ptzoptics-detect": {
+  "flags": [
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "a unicast mDNS PTR query (service listing) to the target's own UDP 5353"
+ },
+ "memcached-stats": {
+  "flags": [
+   "protocol tcp (not covered by the request dump)"
+  ],
+  "reason": "stats: the rule's own example"
  },
  "mezzanine-cms-detect": {
   "flags": [
@@ -408,23 +559,39 @@
   ],
   "reason": "payloads are 21 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
  },
+ "mysql-native-password": {
+  "flags": [
+   "protocol tcp (not covered by the request dump)"
+  ],
+  "reason": "connects and reads the server greeting; sends nothing"
+ },
  "nethermind-server-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "JSON-RPC web3_clientVersion: asks the node for its version"
+  "reason": "JSON-RPC web3_clientVersion: asks the node for its version. Re-reviewed 2026-12-07 against the tightened rules: JSON-RPC web3_clientVersion: version string only"
  },
  "odoo-detection": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "Odoo version_info call: version only"
+  "reason": "Odoo version_info call: version only. Re-reviewed 2026-12-07 against the tightened rules: POSTs {} to version_info: version information only"
+ },
+ "openclaw-exposure": {
+  "flags": [
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "a unicast mDNS PTR query (service listing) to the target's own UDP 5353"
  },
  "openethereum-server": {
   "flags": [
-   "method POST"
+   "header Content-Length",
+   "method POST",
+   "request body"
   ],
-  "reason": "JSON-RPC web3_clientVersion: asks the node for its version"
+  "reason": "JSON-RPC web3_clientVersion: asks the node for its version. Re-reviewed 2026-12-07 against the tightened rules: JSON-RPC web3_clientVersion: version string only"
  },
  "phpinfo-files": {
   "flags": [
@@ -458,15 +625,23 @@
  },
  "radicale-detect": {
   "flags": [
+   "header Depth",
    "method PROPFIND"
   ],
-  "reason": "PROPFIND Depth: 0 reads the root collection's properties; read-only WebDAV method"
+  "reason": "PROPFIND Depth: 0 reads the root collection's properties; read-only WebDAV method. Re-reviewed 2026-12-07 against the tightened rules: PROPFIND with Depth: 0 on the root: properties of the root collection only (read-only WebDAV)"
  },
  "radicale-unauth-access": {
   "flags": [
+   "header Depth",
    "method PROPFIND"
   ],
-  "reason": "PROPFIND Depth: 0 reads the root collection's properties; read-only WebDAV method"
+  "reason": "PROPFIND Depth: 0 reads the root collection's properties; read-only WebDAV method. Re-reviewed 2026-12-07 against the tightened rules: PROPFIND with Depth: 0 on the root: properties of the root collection only (read-only WebDAV)"
+ },
+ "restate-detect": {
+  "flags": [
+   "name says execution"
+  ],
+  "reason": "GET /ui/; 'execution' is in the product's description, not the request"
  },
  "roundcube-log-disclosure": {
   "flags": [
@@ -482,27 +657,42 @@
  },
  "salesforce-aura": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "POSTs {} to Aura endpoints; the framework's error reply identifies Salesforce"
+  "reason": "POSTs {} to Aura endpoints; the framework's error reply identifies Salesforce. Re-reviewed 2026-12-07 against the tightened rules: POSTs an empty {} to the Aura endpoints; the error answer identifies the framework"
  },
- "sap-getinstanceproperties-disclosure": {
+ "sap-dispatcher-detect": {
   "flags": [
-   "method POST"
+   "protocol tcp (not covered by the request dump)"
   ],
-  "reason": "SAPControl SOAP status call on an interface that answers without a login (which SAPControl methods are protected)"
+  "reason": "sends four zero bytes and reads the reply"
  },
  "sap-getversion-info": {
   "flags": [
-   "method POST"
+   "header SOAPAction",
+   "method POST",
+   "request body"
   ],
-  "reason": "SAPControl SOAP status call on an interface that answers without a login (GetVersionInfo)"
+  "reason": "SAPControl SOAP status call on an interface that answers without a login (GetVersionInfo). Re-reviewed 2026-12-07 against the tightened rules: SOAP GetVersionInfo: the rule's own example of a version-only answer"
+ },
+ "sap-router-detect": {
+  "flags": [
+   "protocol tcp (not covered by the request dump)"
+  ],
+  "reason": "sends four zero bytes and reads the reply"
  },
  "server-private-keys": {
   "flags": [
    "payloads/fuzzing/attack"
   ],
   "reason": "payloads are 47 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "shell-history": {
+  "flags": [
+   "name says shell"
+  ],
+  "reason": "GETs four fixed dotfile paths (.bash_history and similar); the name says shell for the file type"
  },
  "shellscripts": {
   "flags": [
@@ -522,6 +712,48 @@
   ],
   "reason": "payloads are 22 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
  },
+ "ssh-cbc-mode-ciphers": {
+  "flags": [
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "SSH handshake in info mode: reads the server's banner and key-exchange offer; no login"
+ },
+ "ssh-diffie-hellman-logjam": {
+  "flags": [
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "SSH handshake in info mode: reads the server's banner and key-exchange offer; no login"
+ },
+ "ssh-sha1-hmac-algo": {
+  "flags": [
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "SSH handshake in info mode: reads the server's banner and key-exchange offer; no login"
+ },
+ "ssh-weak-algo-supported": {
+  "flags": [
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "SSH handshake in info mode: reads the server's banner and key-exchange offer; no login"
+ },
+ "ssh-weak-mac-algo": {
+  "flags": [
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "SSH handshake in info mode: reads the server's banner and key-exchange offer; no login"
+ },
+ "ssh-weak-public-key": {
+  "flags": [
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "SSH handshake in info mode: reads the server's banner and key-exchange offer; no login"
+ },
+ "ssh-weakkey-exchange-algo": {
+  "flags": [
+   "protocol javascript (not covered by the request dump)"
+  ],
+  "reason": "SSH handshake in info mode: reads the server's banner and key-exchange offer; no login"
+ },
  "swagger-api": {
   "flags": [
    "payloads/fuzzing/attack"
@@ -534,11 +766,18 @@
   ],
   "reason": "payloads are 17 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
  },
+ "tidb-native-password": {
+  "flags": [
+   "protocol tcp (not covered by the request dump)"
+  ],
+  "reason": "connects and reads the server greeting; sends nothing"
+ },
  "traggo-server-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL version query"
+  "reason": "GraphQL version query. Re-reviewed 2026-12-07 against the tightened rules: GraphQL query for the server's version, commit and build date only"
  },
  "unauthenticated-glowroot": {
   "flags": [
@@ -548,15 +787,17 @@
  },
  "vendure-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "GraphQL __typename query: identifies the API"
+  "reason": "GraphQL __typename query: identifies the API. Re-reviewed 2026-12-07 against the tightened rules: GraphQL { __typename }"
  },
  "vmware-detect": {
   "flags": [
-   "method POST"
+   "method POST",
+   "request body"
   ],
-  "reason": "SOAP RetrieveServiceContent: version and product information"
+  "reason": "SOAP RetrieveServiceContent: version and product information. Re-reviewed 2026-12-07 against the tightened rules: SOAP RetrieveServiceContent: the product name, version and build"
  },
  "vtigercrm-exposed-directory": {
   "flags": [
@@ -1991,6 +2232,12 @@
    "payloads/fuzzing/attack"
   ],
   "reason": "payloads are 1 fixed values (paths, file names, parameters) sent in ordinary requests; none matches an attack pattern"
+ },
+ "wp-sym404": {
+  "flags": [
+   "attack-shaped request: path traversal"
+  ],
+  "reason": "plain GET of a fixed path: checks for a symlink an earlier attacker left behind; no traversal (the same reason as the request-dump allowlist)"
  },
  "xampp-phpinfo-detect": {
   "flags": [

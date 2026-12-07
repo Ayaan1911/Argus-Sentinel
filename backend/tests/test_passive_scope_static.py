@@ -15,12 +15,13 @@ def _http(raw: str, tags: str = "exposure") -> dict:
     return {"id": "t", "info": {"tags": tags}, "http": [{"raw": [raw]}]}
 
 
-def test_plain_get_and_ssh_handshake_are_not_flagged():
+def test_plain_get_is_not_flagged_and_an_ssh_handshake_only_for_its_protocol():
     assert cps.red_flags(_http("GET /.env HTTP/1.1\nHost: {{Hostname}}\n")) == []
     ssh = {"id": "s", "info": {"tags": "ssh"}, "javascript": [{
         "code": 'let c = require("nuclei/ssh").SSHClient(); c.ConnectSSHInfoMode(Host, Port);',
         "args": {"Host": "{{Host}}", "Port": "22"}}]}
-    assert cps.red_flags(ssh) == []
+    # Not a login, so the only flag is that the request dump cannot see non-HTTP traffic.
+    assert cps.red_flags(ssh) == ["protocol javascript (not covered by the request dump)"]
 
 
 def test_red_flags():
@@ -53,3 +54,58 @@ def test_every_reviewed_entry_states_flags_and_reason():
     assert reviewed
     for tid, entry in reviewed.items():
         assert entry["flags"] and len(entry["reason"]) > 10, tid
+
+
+# The five templates the independent verification found breaking the rule while passing both
+# modes (audit N-9), rebuilt from their real requests. Each must be flagged by the static rules.
+def _get(path, headers=None, id_="x", name="x", tags="misconfig"):
+    return {"id": id_, "info": {"name": name, "tags": tags},
+            "http": [{"method": "GET", "path": [path], **({"headers": headers} if headers else {})}]}
+
+
+N9 = {
+    "aem-cached-pages": _get("{{BaseURL}}/dispatcher/invalidate.cache", {"CQ-Handle": "/content", "CQ-Path": "/content"},
+                             id_="aem-cached-pages", name="Invalidate / Flush Cached Pages on AEM"),
+    "bitbucket-auth-bypass": _get("{{BaseURL}}/admin%20/db", id_="bitbucket-auth-bypass",
+                                  name="Bitbucket Server > 4.8 - Authentication Bypass", tags="misconfig,auth-bypass"),
+    "ruijie-excu-shell": _http("GET /EXCU_SHELL HTTP/1.1\nHost: {{Hostname}}\nCmdnum: '1'\nCommand1: show running-config\n"
+                               "Confirm1: n\n"),
+    "linkerd-service-detect": _get("{{BaseURL}}", {"l5d-dtab": "/svc/* => /$/inet/interact.sh/443"}),
+    "linkerd-badrule-detect": _get("{{BaseURL}}", {"l5d-dtab": "/svc/*"}),
+}
+
+
+def test_the_five_n9_templates_are_flagged():
+    for tid, template in N9.items():
+        assert cps.red_flags(template), tid
+    assert "encoded characters in the path" in cps.red_flags(N9["bitbucket-auth-bypass"])
+    assert "header Command1" in cps.red_flags(N9["ruijie-excu-shell"])
+    assert "header l5d-dtab" in cps.red_flags(N9["linkerd-service-detect"])
+    assert "name says bypass" in cps.red_flags(N9["bitbucket-auth-bypass"])
+    assert "name says flush" in cps.red_flags(N9["aem-cached-pages"])
+
+
+def test_each_n9_template_is_excluded_by_id():
+    from app.scanners.nuclei import EXCLUDE_IDS
+    for tid in ("aem-cached-pages", "bitbucket-auth-bypass", "ruijie-excu-shell",
+                "linkerd-service-detect", "linkerd-badrule-detect"):
+        assert tid in EXCLUDE_IDS and len(EXCLUDE_IDS[tid]) > 10
+
+
+def test_the_tightened_shape_rules():
+    flagged = {
+        "special characters in the path": _get("{{BaseURL}}/a;b"),
+        "double slash in the path": _get("{{BaseURL}}//admin"),
+        "dot segment in the path": _get("{{BaseURL}}/.env/."),
+        "request body": _http("GET / HTTP/1.1\nHost: {{Hostname}}\n\nTESTME"),
+        "unsafe, race or pipelined requests": {"id": "u", "info": {}, "http": [{"unsafe": True, "raw": ["GET / HTTP/1.1\nHost: {{Hostname}}\n"]}]},
+        "out-of-band interaction": _get("{{BaseURL}}/?u={{interactsh-url}}"),
+        "name says exec": _get("{{BaseURL}}/x", id_="some-exec-thing"),
+        "protocol tcp (not covered by the request dump)": {"id": "t", "info": {}, "tcp": [{"inputs": [{"data": "x"}]}]},
+    }
+    for flag, template in flagged.items():
+        assert flag in cps.red_flags(template), flag
+    # What stays "auto": plain GETs of fixed paths, hidden files, ordinary browser headers, a query string.
+    for template in (_get("{{BaseURL}}/.git/config"), _get("{{BaseURL}}/a/b.json?x=1"),
+                     _get("{{BaseURL}}", {"User-Agent": "x", "Accept": "*/*", "Referer": "{{BaseURL}}"})):
+        assert cps.red_flags(template) == [], template

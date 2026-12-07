@@ -64,11 +64,14 @@ DECODED_PATTERNS = {
 }
 # Checked against the raw (undecoded) path: tricks that make a filter and the
 # backend read a URL differently, e.g. ..;/  ;%0a  /%2e/  ///  %00.
-BYPASS_PATH = r";|%00|%0a|%0d|%2e|%2f|%5c|//"
+# Tightened after N-9: any percent-encoded character (the earlier list missed %20, %72, %3f, %c0)
+# and dot segments such as /. and /./.
+BYPASS_PATH = r";|%[0-9a-f]{2}|//|/\.{1,2}(/|$)"
 SPOOF_HEADERS = r"^(x-original-url|x-rewrite-url|x-http-method-override|x-forwarded-host|x-host)\s*:" \
                 r"|^(x-forwarded-for|x-real-ip|x-client-ip|client-ip|true-client-ip|x-originating-ip" \
                 r"|x-remote-ip|x-remote-addr|forwarded|x-custom-ip-authorization)\s*:.*(127\.0\.0\.1|localhost)"
 CREDENTIALS = r"^authorization\s*:|[?&\n](pass(word|wd)?|pwd|j_password)="
+DUMP_OWN_HEADERS = {"content-length", "transfer-encoding", "proxy-connection", "keep-alive", "accept-charset"}
 STATE_CHANGING = {"PUT", "DELETE", "PATCH", "PURGE", "MOVE", "COPY", "MKCOL", "PROPPATCH", "LOCK", "DEBUG"}
 
 # Known false positives: (regex on "METHOD path" + headers, class, template, reason).
@@ -170,6 +173,15 @@ def classify(req: dict, target: str) -> set[str]:
         hits.add("host header")
     if re.search(CREDENTIALS, f"{req['path']}\n{headers}\n{req['body']}", re.I | re.M):
         hits.add("credentials")
+    # Any header beyond the ordinary ones (N-9: a CLI command, a flush handle and a routing rule
+    # all travelled in custom headers). Nuclei's own and the proxy's are listed here.
+    for line in req["headers"]:
+        name = line.split(":", 1)[0].strip().lower()
+        if name not in BENIGN_HEADERS | DUMP_OWN_HEADERS and not name.startswith("sec-"):
+            hits.add("unusual header")
+            break
+    if req["body"].strip() and req["method"] in ("GET", "HEAD", "OPTIONS"):
+        hits.add("body on a read")
     if req["method"] in STATE_CHANGING:
         hits.add("state-changing method")
     # Other ports of the target's own host are in scope (nmap scans them too).
@@ -221,6 +233,23 @@ TCP_LOGIN = re.compile(r"^\s*(USER|PASS|AUTH|LOGIN)\b", re.I | re.M)
 ABS_URL = re.compile(r"https?://([^/\s\"'{}]+)", re.I)
 ATTACK_TAGS = {"dos", "fuzz", "fuzzing", "bruteforce", "brute-force", "exploit", "attack", "destructive"}
 
+# Tightened after the independent verification (N-9), using five loaded templates that
+# broke the rule and passed both modes: aem-cached-pages (a GET that flushes a cache),
+# bitbucket-auth-bypass (/admin%20/db), ruijie-excu-shell (a CLI command in a header),
+# linkerd-service-detect and linkerd-badrule-detect (a header that points the server at
+# another host). The rule is a definition of a plain read, not a list of bad things:
+# a template is "auto" (no review needed) only if every request is GET/HEAD/OPTIONS,
+# has no body, a fixed path of ordinary characters, no header beyond the usual browser
+# ones, and nothing attack-shaped anywhere, and its name says nothing intrusive.
+# Everything else is flagged and needs a reviewed reason or an exclusion.
+NAME_WORDS = {"bypass", "shell", "exec", "excu", "execution", "rce", "ssrf", "injection", "traversal",
+              "backdoor", "deserialization", "overflow", "intrusive", "flush", "invalidate", "purge"}
+BENIGN_HEADERS = {"user-agent", "accept", "accept-language", "accept-encoding", "content-type", "referer",
+                  "origin", "cookie", "host", "range", "connection", "cache-control", "pragma", "dnt",
+                  "upgrade-insecure-requests", "x-requested-with", "if-modified-since", "if-none-match"}
+DOT_SEGMENT = re.compile(r"(^|/)\.{1,2}(/|$)")
+OOB = re.compile(r"interactsh|\{\{\s*oob", re.I)
+
 
 def _raw_request(raw: str) -> tuple[str, str, str, str, str]:
     """(method, request target, headers, body, @-directives) of a raw request."""
@@ -254,8 +283,44 @@ def _tag_flags(info: dict) -> set[str]:
             if t in ATTACK_TAGS or SequenceMatcher(None, t, "intrusive").ratio() >= 0.75}
 
 
+def _name_flags(template: dict, path: str = "") -> set[str]:
+    info = template.get("info") or {}
+    tags = info.get("tags") or []
+    tags = tags.split(",") if isinstance(tags, str) else tags
+    named = f"{template.get('id', '')} {info.get('name', '')} {path} {' '.join(map(str, tags))}".lower()
+    return {f"name says {w}" for w in sorted(set(re.split(r"[^a-z0-9]+", named)) & NAME_WORDS)}
+
+
+def _shape_flags(method: str, target: str, hdrs: str, body: str) -> set[str]:
+    """What makes a request something other than a plain read of a fixed address."""
+    flags = set()
+    if body.strip():
+        flags.add("request body")
+    path = TARGET_VAR.sub("", target, count=1).split("?")[0]
+    if "%" in path:
+        flags.add("encoded characters in the path")
+    if ";" in path or "\\" in path or " " in path.strip():
+        flags.add("special characters in the path")
+    if "//" in path.replace("://", ""):
+        flags.add("double slash in the path")
+    if DOT_SEGMENT.search(path) or path.endswith("/."):
+        flags.add("dot segment in the path")
+    for line in hdrs.split("\n"):
+        name, sep, _value = line.partition(":")
+        name = name.strip()
+        if sep and name.lower() not in BENIGN_HEADERS and not name.lower().startswith("sec-"):
+            flags.add(f"header {name}")
+    text = unquote(unquote(f"{target}\n{hdrs}\n{body}"))
+    flags |= {f"attack-shaped request: {n}" for n, pat in DECODED_PATTERNS.items() if re.search(pat, text, re.I)}
+    if OOB.search(text):
+        flags.add("out-of-band interaction")
+    return flags
+
+
 def _http_flags(block: dict) -> set[str]:
     flags = set()
+    if block.get("unsafe") or block.get("race") or block.get("pipeline"):
+        flags.add("unsafe, race or pipelined requests")
     headers = "\n".join(f"{k}: {v}" for k, v in (block.get("headers") or {}).items())
     reqs = [(str(block.get("method", "GET")).upper(), str(p), headers, str(block.get("body") or ""), "")
             for p in block.get("path") or []]
@@ -271,6 +336,7 @@ def _http_flags(block: dict) -> set[str]:
             flags.add("login/registration flow")
         if STATIC_SPOOF.search(hdrs):
             flags.add("header spoofing")
+        flags |= _shape_flags(method, target, hdrs, body)
         hosts = ABS_URL.findall(f"{target}\n{directives}")
         hosts += re.findall(r"^host[ \t]*:[ \t]*(\S+)", hdrs, re.I | re.M)
         flags |= {f"third-party host {h}" for h in hosts if not TARGET_VAR.search(h) and not h.startswith("{{")}
@@ -290,8 +356,10 @@ def _payload_flags(block: dict) -> set[str]:
     return flags
 
 
-def red_flags(template: dict) -> list[str]:
-    flags = _tag_flags(template.get("info") or {})
+def red_flags(template: dict, path: str = "") -> list[str]:
+    flags = _tag_flags(template.get("info") or {}) | _name_flags(template, Path(path).name)
+    flags |= {f"protocol {p} (not covered by the request dump)" for p in ("tcp", "network", "javascript", "headless", "code", "file")
+              if template.get(p)}
     for block in (template.get("http") or []) + (template.get("requests") or []):
         flags |= _http_flags(block) | _payload_flags(block)
     for block in (template.get("tcp") or []) + (template.get("network") or []):
@@ -342,7 +410,7 @@ def static_check(target: str) -> int:
     for path in sorted(candidates):
         with open(path, encoding="utf-8") as f:
             template = yaml.safe_load(f)
-        flags = red_flags(template)
+        flags = red_flags(template, path)
         if not flags:
             continue
         if path not in loaded:
@@ -422,7 +490,7 @@ def main() -> int:
             if not why:
                 failures.append(f"{cls}: {shown}")
     for cls in [*DECODED_PATTERNS, "filter bypass URL", "host header", "credentials",
-                "state-changing method", "other host"]:
+                "state-changing method", "other host", "unusual header", "body on a read"]:
         hits = by_class.get(cls, [])
         allowed_n = sum("[allowed" in h for h in hits)
         print(f"{cls:<22} {len(hits) - allowed_n} blocked, {allowed_n} allowlisted")
