@@ -482,7 +482,7 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
     targets = [t if "://" in t else normalize_target(t) for t in targets]
     logger.info(f"Starting nuclei scan for {len(targets)} target(s)")
     command = build_command(targets)
-    logger.info(f"nuclei command: {' '.join(command)}")
+    # Not the argv: it carries the target list and the exclusion lists, and is in the source.
     findings = []
 
     stdout, stderr, status = await run_subprocess(command, timeout=TIMEOUT_SECONDS)

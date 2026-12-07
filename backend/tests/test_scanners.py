@@ -392,6 +392,13 @@ def test_nuclei_permanent_skip_below_error_limit_is_reported():
     assert "451 of 5720" in status["detail"]
 
 
+def test_nuclei_does_not_log_its_argv(caplog):
+    import logging
+    with caplog.at_level(logging.DEBUG):
+        _run_nuclei(stderr="")
+    assert "-exclude-tags" not in caplog.text and "nuclei command" not in caplog.text
+
+
 def test_nuclei_without_stats_line_is_plain_success():
     _, status = _run_nuclei(stderr="")
     assert status == {"status": "success", "detail": None}
@@ -412,6 +419,21 @@ def test_nmap_port_findings_include_each_host_address():
         findings, status = asyncio.run(nmap.run(["example.com", "sub.example.com"]))
     assert status["status"] == "success"
     assert [f["raw_data"]["host"] for f in findings] == ["192.0.2.1", "192.0.2.2"]
+
+
+def test_nmap_does_not_present_a_port_number_guess_as_a_service():
+    """method="table" is nmap's guess from the port number (Juice Shop on 3000 -> "ppp"); a probed service is named as before."""
+    from app.scanners import nmap
+
+    xml = ("<nmaprun><host><address addr='192.0.2.1'/><ports>"
+           "<port portid='3000' protocol='tcp'><state state='open'/><service name='ppp' method='table' conf='3'/></port>"
+           "<port portid='22' protocol='tcp'><state state='open'/><service name='ssh' method='probed' conf='10'/></port>"
+           "</ports></host></nmaprun>")
+    with patch.object(nmap, "run_subprocess", new=AsyncMock(return_value=(xml, "", {"status": "success", "detail": None}))):
+        findings, _ = asyncio.run(nmap.run(["example.com"]))
+    assert [f["title"] for f in findings] == ["Port 3000/tcp: unidentified service", "Port 22/tcp: ssh"]
+    assert [f["raw_data"]["service_guessed"] for f in findings] == [True, False]
+    assert findings[0]["raw_data"]["service"] == "ppp"  # what nmap said stays in the record
 
 
 def test_nuclei_timeout_keeps_streamed_findings():

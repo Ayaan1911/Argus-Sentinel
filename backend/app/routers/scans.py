@@ -161,6 +161,11 @@ async def create_scan(request: Request, scan_in: ScanCreate, db: AsyncSession = 
     # scan is answered without one only after the target passed it.
     await resolve_target(scan_in.target)
 
+    # One create per target at a time: without this, two requests for the same target
+    # both see "nothing in flight" and both insert (audit N-8). The lock is held to the
+    # commit below, so the second request waits, then finds the first one's row.
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(scan_in.target, 0))))
+
     # Check for an already in-flight scan of this target to avoid duplicating
     # active work, regardless of force_rescan.
     stmt = select(Scan).where(Scan.target == scan_in.target, Scan.status.in_(["pending", "running"]))

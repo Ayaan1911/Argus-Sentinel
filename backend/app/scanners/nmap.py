@@ -113,6 +113,9 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
                 service = service_el.get('name') if service_el is not None else ''
                 version = service_el.get('version') if service_el is not None else ''
                 product = service_el.get('product') if service_el is not None else ''
+                # method="table" is nmap naming the port's conventional service from the number
+                # alone: nothing answered that identified it (Juice Shop on 3000 shows as "ppp").
+                guessed = service_el is not None and service_el.get('method') == 'table' and bool(service)
 
                 scripts = {}
                 for script in port.findall('script'):
@@ -130,6 +133,7 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
                     "scripts": scripts,
                     "firewall_restricted": state == "filtered",
                     "default_port": DEFAULT_PORTS.get((service or "").lower()) == port_num,
+                    "service_guessed": guessed,
                 }
                 if internet_facing is not None:
                     raw_data["internet_facing"] = internet_facing
@@ -143,7 +147,7 @@ async def run(targets: list[str]) -> tuple[list[dict], dict]:
                 findings.append({
                     "source": "nmap",
                     "type": "port",
-                    "title": f"Port {portid}/{protocol}: {service}",
+                    "title": f"Port {portid}/{protocol}: " + ("unidentified service" if guessed else service),
                     "raw_data": raw_data,
                 })
     except (ET.ParseError, DefusedXmlException) as e:

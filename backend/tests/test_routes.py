@@ -613,3 +613,34 @@ def test_public_demo_cannot_dedupe_private_scan(client, clean_db, auth_headers, 
     assert r.status_code == 200
     assert r.json()["id"] != private_id
     task.delay.assert_called_once()
+
+
+def test_two_simultaneous_creates_for_one_target_make_one_scan(client, auth_headers, monkeypatch):
+    """The check for an in-flight scan and the insert are one step per target (audit N-8). A pause
+    between them makes the race certain: without the lock both requests insert."""
+    import asyncio
+    import threading
+    from unittest.mock import patch
+
+    import app.routers.scans as scans
+
+    async def slow_ceiling():
+        await asyncio.sleep(0.4)
+
+    monkeypatch.setattr(scans, "_enforce_demo_scan_ceiling", slow_ceiling)
+    results = []
+
+    def post():
+        results.append(client.post("/api/v1/scans/", json={"target": "juice-shop", "force_rescan": True}, headers=auth_headers))
+
+    with patch("app.routers.scans.run_scan"):
+        threads = [threading.Thread(target=post) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+    assert [r.status_code for r in results] == [200, 200]
+    assert len({r.json()["id"] for r in results}) == 1, "two scans were created for one target"
+    listed = client.get("/api/v1/scans/", headers=auth_headers).json()
+    assert [s["target"] for s in listed] == ["juice-shop"]
