@@ -30,7 +30,7 @@ These six fields are required on every entry regardless of category. As of the 2
 
 ## `services/` — the one consistently-shaped category
 
-All 24 files use the same full shape, with these fields present on every one:
+All 23 files use the same full shape, with these fields present on every one:
 
 `service`, `port` (int), `protocol` (string), `purpose`, `risk_level` (enum: `Informational`/`Low`/`Medium`/`High`/`Critical`), `common_risks` (string array), `misconfigurations` (string array), `attack_patterns` (string array), `real_world_incidents` (string array), `recommended_actions` (string array), `correlation_rules` (object: `amplifies`/`requires`/`mitigates` string arrays), `related_findings` (string array), `mitre_attack` (string array of ATT&CK technique IDs like `"T1110"`), `risk_weight` (number 0–10).
 
@@ -44,7 +44,7 @@ Consumption:
 
 ## `technologies/` — one consistent shape (the sparse shape was removed in the 2026-09 audit)
 
-12 files, all using the same full shape as `services/` above (`service`/`technology`, `port`, `protocol`, `risk_level`, `attack_patterns`, `recommended_actions`, `correlation_rules`, `related_findings`, `mitre_attack`, `risk_weight`, etc.), because a `technologies/` entry is matched and consumed by `processor.py` exactly like a `services/` one is (`type == "technology"` reads the same fields as `type in ["port","service"]`, minus `risk_weight` — see below).
+13 files, all using the same full shape as `services/` above (`service`/`technology`, `port`, `protocol`, `risk_level`, `attack_patterns`, `recommended_actions`, `correlation_rules`, `related_findings`, `mitre_attack`, `risk_weight`, etc.), because a `technologies/` entry is matched and consumed by `processor.py` exactly like a `services/` one is (`type == "technology"` reads the same fields as `type in ["port","service"]`, minus `risk_weight` — see below).
 
 This category used to also contain a sparse-shape batch (`django`, `docker` [the technology entry — distinct from the real, port-2375 `services/docker.json`], `iis`, `kubernetes`, `nodejs`, `php`) carrying only `technology`/`type`/`purpose`/`description`/`common_risks`/`mitigations`/`audience_guidance`/`learning_resources`/`version`/`last_updated`/`reviewed_by` — no `risk_level`, no `min_secure_version`/CVE reference, no `attack_patterns`/`recommended_actions`/`correlation_rules`. Because matching is by filename alone, these entries *were* reachable by a real httpx tech-detect hit, but every field a scan's output actually surfaces (`risk_level`-driven display, `recommended_actions`, `attack_patterns`) came back empty — functionally inert. The 2026-09 audit removed all six rather than fabricate a `risk_level`/`min_secure_version`: Django/Kubernetes are platforms whose real risk depends entirely on deployment-specific configuration (`DEBUG` mode, RBAC/API-server exposure) with no single uncontroversial baseline severity; IIS/Node.js/PHP are runtimes/servers broad enough that one `risk_level` would misrepresent most real deployments, and none had a specific, CVE-backed `min_secure_version` floor worth standing behind (unlike `jquery`/`bootstrap`/`apache`/`nginx` below, which cite a specific CVE each). See `notes.md` for the full before/after.
 
@@ -52,7 +52,7 @@ This category used to also contain a sparse-shape batch (`django`, `docker` [the
 
 Reasoning-engine specifics for `type == "technology"` findings: `reasoning.py`'s base score is **hardcoded to `3.0`**, regardless of the KB entry's `risk_weight` — technology findings are the one type where the KB entry's `risk_weight` is *not* read at all for scoring (it's read for `port`/`service` only). The actual modifiers applied (`outdated_version` +2.0, `known_vulnerabilities` +1.5, `admin_panel_exposed` +1.0, `waf_detected` −1.0) all come from `raw_data` flags set by the scanners, not from the KB entry directly.
 
-**Optional**: `min_secure_version` — present on 4 of 12 (`apache`, `nginx`, `jquery`, `bootstrap`). Two *separate* consumers exist for this field depending on how the technology is detected:
+**Optional**: `min_secure_version` — present on 4 of 13 (`apache`, `nginx`, `jquery`, `bootstrap`). Two *separate* consumers exist for this field depending on how the technology is detected:
 1. **Server products fingerprinted by nmap** (Apache, Nginx, MySQL, etc.) — same `nmap.py` `PRODUCT_KB_MAP` mechanism as services/, described above.
 2. **Client-side libraries fingerprinted by httpx's tech-detect** (jQuery, Bootstrap) — a *different*, newer mechanism added this session: `httpx.py`'s `_detect_outdated_tech()` parses the version embedded in httpx's own tech-detect string (e.g. `"jQuery:3.4.1"` → name `jquery`, version `3.4.1`) and compares it directly against `loader.data["technologies"][name]["min_secure_version"]` — **no hardcoded map needed for this path**, since httpx's tech list already carries the technology name that matches the filename convention. This is genuinely lower-friction than the nmap path: add `min_secure_version` to a technologies/ entry whose filename matches what httpx's tech-detect calls it, and it's live immediately.
 

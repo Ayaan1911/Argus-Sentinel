@@ -1,5 +1,7 @@
 # Baseline — 2026-11-11
 
+> A dated record of 2026-11-11. The counts below are what that checkout produced; they are not maintained, and CI has the current ones.
+
 Branch: `codex/step-2-baseline` (starting from `b40e64b`). This was a fresh clone and a fresh Docker Compose database volume. No application source was changed during this baseline.
 
 ## Commands and observed results

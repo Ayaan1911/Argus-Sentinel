@@ -36,8 +36,8 @@ If you want to iterate on the backend outside Docker (faster reload than rebuild
 ## Running Tests
 
 ```bash
-cd backend && pytest        # 404 tests
-cd frontend && npm test     # vitest, 50 tests
+cd backend && pytest        # needs Docker for the Postgres-backed tests
+cd frontend && npm test     # vitest
 ```
 
 The backend suite includes pure-Python unit tests (scoring engines, scanner argv/output-parsing, the intelligence-library schema validator) that need nothing beyond `pip install -r requirements.txt` and then `pip install -r requirements-dev.txt` (runtime dependencies are pinned with hashes in `requirements.txt`, generated from `requirements.in`; test tools live only in `requirements-dev.txt` and are not in the images), plus a real Postgres-backed integration suite (`test_routes.py`, `test_scan_tasks.py`) that spins up a throwaway Postgres container via Docker itself — so **Docker needs to be running and reachable** for the full suite to pass, not just for `docker compose up`. Those specific tests skip automatically (rather than failing) if Docker isn't reachable — for example, if you run `pytest` from inside the `api` container itself, which has no Docker-in-Docker access. Run it on your host, with Docker running, to get the full suite rather than a partial one.
@@ -58,17 +58,17 @@ This is also wired into the backend test suite (`test_intelligence_schema.py`) �
 
 ## Nuclei Changes: Passive-Scope Check (required)
 
-Argus only observes: Nuclei must never send a request that tries to exploit, bypass a control, make the server read or reach something it shouldn't, inject attack-shaped input, change state, or read what a database or service stores (proving it answers without a login, with status or version information, is fine). The rule is in [CLAUDE.md](CLAUDE.md#4-conventions); the excluded tags and template IDs, each with its reason, are `EXCLUDE_TAGS` and `EXCLUDE_IDS` in `backend/app/scanners/nuclei.py`.
+Argus is designed to be passive: Nuclei must never send a request that tries to exploit, bypass a control, make the server read or reach something it shouldn't, inject attack-shaped input, change state, or read what a database or service stores (proving it answers without a login, with status or version information, is fine). The rule is in [CLAUDE.md](CLAUDE.md#4-conventions); the excluded tags and template IDs, each with its reason, are `EXCLUDE_TAGS` and `EXCLUDE_IDS` in `backend/app/scanners/nuclei.py`.
 
 **After any change to the Nuclei version, the templates version, or the Nuclei flags, tags or exclusions**, rebuild and run both modes of the check:
 
 ```bash
 docker compose build worker
 docker compose run --rm worker python /scripts/check_passive_scope.py --static
-docker compose run --rm worker python /scripts/check_passive_scope.py
+docker compose -f docker-compose.passive-scope.yml run --rm nuclei
 ```
 
-Include both outputs in the PR. Each mode exits non-zero on a problem.
+Include both outputs in the PR. Each mode exits non-zero on a problem. The request dump is a Compose project of its own (`docker-compose.passive-scope.yml`): Nuclei and Juice Shop only, on a network with no route out, no database, no `.env`, and no egress guard (the guard would refuse the logging proxy on loopback, which is what the check needs). It works the same on a laptop and in CI.
 
 - **`--static`** reads the YAML of every template the production flags select and flags red-flag features:
   - any method other than GET, HEAD or OPTIONS, and cache PURGE;
@@ -78,7 +78,8 @@ Include both outputs in the PR. Each mode exits non-zero on a problem.
   - requests to any host other than the target;
   - intrusive-like tags, misspellings included (`instrusive`).
 
-  Every flagged template that still loads must be listed in `scripts/passive_scope_reviewed.json` with the flags it was reviewed for and why it passes. The check fails on a flagged template that is neither excluded nor reviewed, on a reviewed template that gains a new flag, and on a stale entry. It covers every protocol, network and JavaScript templates included.
+  Every flagged template that still loads must be listed in `scripts/passive_scope_reviewed.json` with the flags it was reviewed for and why it passes. The check fails on a flagged template that is neither excluded nor reviewed, on a reviewed template that gains a new flag, and on a stale entry. It covers every protocol, network and JavaScript templates included. The static rules also flag any percent-encoded or dot-segment path, any header beyond the ordinary ones, and a body on a read.
+  - **The manifest** (`scripts/passive_scope_manifest.json`) lists every template the production flags select: its ID, the SHA-256 of its content, its status (`auto`: no red flag, a plain read; `reviewed`: flagged and passed with the reason from `passive_scope_reviewed.json`; `excluded`: not loaded, with the reason from `nuclei.py`) and, if reviewed or excluded, why. `--static` fails on any difference between the manifest and the templates in the image: a template added, removed or changed, or a status that moved.
 - **The default request-dump mode** runs Nuclei with the production flags against Juice Shop through a logging proxy. It checks every request for:
   - SQL, script or command injection;
   - path traversal (`../`, `..;/`, `/%20../` and other forms);
@@ -90,6 +91,22 @@ Include both outputs in the PR. Each mode exits non-zero on a problem.
 A flagged template or a hit means one of two things:
 - The template fails the rule: exclude it in `nuclei.py` with a one-line reason.
 - It doesn't break the rule: review or allowlist it, and write down why.
+
+### Reviewing templates (the manifest workflow)
+
+When the templates version or an exclusion changes, `--static` lists the drift: new templates, changed ones, and status changes. For each:
+
+1. Read the template, as the request it sends, not its tags or name. Apply the rule in CLAUDE.md. A template that looks harmless by name has failed before (`aem-cached-pages` sends headers that make a dispatcher flush its cache, `bitbucket-auth-bypass` uses a trailing-space path to get past authentication, `ruijie-excu-shell` sends a CLI command in a header, and the Linkerd templates send a routing rule in `l5d-dtab`; all five passed both checker modes before the rules were tightened).
+2. Fails the rule: add its ID to `EXCLUDE_IDS` in `nuclei.py` with a one-line reason.
+3. Passes but is flagged: add it to `scripts/passive_scope_reviewed.json` with the flags and the reason it passes.
+4. Regenerate the manifest, with the scripts directory writable and the current backend code, and read the diff of `scripts/passive_scope_manifest.json` before committing it:
+
+   ```bash
+   docker compose build worker
+   docker compose run --rm -v "$PWD/scripts:/scripts" worker python /scripts/check_passive_scope.py --static --write-manifest
+   git diff --stat scripts/passive_scope_manifest.json
+   ```
+5. Run the static check and the request dump again; CI fails on any drift, so an unreviewed template cannot reach a scan.
 
 ## Code Conventions
 

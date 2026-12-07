@@ -16,8 +16,8 @@ services:
   # scans (which make this machine send traffic to the targets they choose),
   # read every past result and delete scans. Only do this on a network where
   # you trust everyone, or put an authenticating reverse proxy in front.
-  # They also share one rate-limit bucket: the limiter keys on the X-API-Key
-  # header, which the proxy sets to the same value for everyone (5 scans a
+  # They also share one rate-limit bucket: the proxy sets the real key for
+  # everyone, so every request carries it and counts together (5 scans a
   # minute in total).
   # frontend:
   #   ports: !override
@@ -48,9 +48,9 @@ services:
   #   ports:
   #     - "127.0.0.1:6379:6379"
   # Juice Shop lives on the internal `target` network, which has no route to the
-  # host, so publishing a port needs a second network. That also lets the API,
-  # Postgres and Redis reach it: only for as long as you are debugging.
+  # host, so publishing a port needs a second network. `web` also lets the API
+  # and the frontend reach it: only for as long as you are debugging.
   # juice-shop:
-  #   networks: !override [target, default]
+  #   networks: !override [target, web]
   #   ports:
   #     - "127.0.0.1:3000:3000"

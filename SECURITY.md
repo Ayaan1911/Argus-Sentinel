@@ -7,8 +7,13 @@ choose, and it stores what they find. Please report weaknesses in Argus itself
 ## Reporting a vulnerability
 
 Use GitHub's private reporting: **Security tab → Report a vulnerability** on
-this repository. Please do not open a public issue for anything exploitable.
-Include the version or commit, how to reproduce it, and what an attacker gains.
+this repository (it was confirmed enabled on 2026-12-07; if the button is ever
+missing, it has been switched off). If you cannot use it, open a public issue
+that says only that you have a security report and asks for a private channel,
+with no details, or message the owner, GitHub user `Ayaan1911`, through the
+profile; a private channel will be agreed there. Please do not put anything
+exploitable in a public issue. Include the version or commit, how to reproduce
+it, and what an attacker gains.
 
 You can expect an acknowledgement within a week and a fix or a written
 assessment within 30 days. This is a single-maintainer project, so those are

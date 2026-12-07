@@ -1,4 +1,4 @@
-"""Check that Nuclei, as Argus runs it, only observes (CLAUDE.md, "Nuclei passive scope").
+"""Check that Nuclei, as Argus runs it, stays within the passive-scope rule (CLAUDE.md, "Nuclei passive scope").
 
 Two modes, both required after any Nuclei, flag or templates change
 (CONTRIBUTING.md):
@@ -22,11 +22,11 @@ for the target passes through the proxy, raw "unsafe" ones included (those
 ignore -proxy). -proxy is set as well, so requests aimed anywhere else are
 captured too, and refused.
 
-Run it in the worker container, which has nuclei, the pinned templates and
-Juice Shop on its network:
+The static mode runs in the worker image (it has nuclei and the pinned templates); the
+request dump runs in its own Compose project with Nuclei and Juice Shop only, no guard:
 
     docker compose run --rm worker python /scripts/check_passive_scope.py --static
-    docker compose run --rm worker python /scripts/check_passive_scope.py
+    docker compose -f docker-compose.passive-scope.yml run --rm nuclei
 
 The request dump covers HTTP only: network and JavaScript templates (TCP, SSH,
 SMB...) do not pass through an HTTP proxy. The static mode covers them.

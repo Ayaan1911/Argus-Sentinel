@@ -9,8 +9,9 @@ logger = logging.getLogger(__name__)
 # least one of them (processor.py therefore ignores them when matching).
 SELECT_TAGS = "exposure,misconfig,tech"
 
-# Passive scope (rule in CLAUDE.md, "Nuclei passive scope"): Argus only
-# observes. A template is excluded if its requests try to exploit, bypass a
+# Passive scope (rule in CLAUDE.md, "Nuclei passive scope"): Argus is designed to be
+# passive, and every loaded template is checked against this rule and listed in
+# scripts/passive_scope_manifest.json. A template is excluded if its requests try to exploit, bypass a
 # control, trick the server into reading or reaching something it shouldn't,
 # inject attack-shaped input, change state, read what a database or service
 # stores (status or version info proving it answers without a login passes),

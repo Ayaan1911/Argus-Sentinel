@@ -1,5 +1,7 @@
 # Hardening findings 1–5
 
+> A dated record. The test counts below are what that run produced; they are not maintained, and CI has the current ones.
+
 This records the 2026-11-11 implementation and measurements. For the current demo isolation, database upgrade rehearsal, dependency audit, and test counts, see [DEMO_DEPLOYMENT.md](../DEMO_DEPLOYMENT.md), [LEGACY_DB_UPGRADE.md](LEGACY_DB_UPGRADE.md), and [METRICS.md](METRICS.md).
 
 Implemented on `codex/hardening-1-5` after the audit in `HARDENING_AUDIT.md`.

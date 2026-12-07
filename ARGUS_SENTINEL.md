@@ -2,8 +2,16 @@
 ### AI-Powered Cybersecurity Reasoning Engine
 
 **Version:** 1.0 — Vision Lock  
-**Status:** Planning Complete · Architecture Defined · Development Phase Beginning  
+**Status:** Original vision document (kept as written). It is not a description of the current system; see the note below and the README.  
 **Repository:** https://github.com/Ayaan1911/Argus-Sentinel
+
+> **Read this first.** This is the project's original vision, written before the build, and several things in it are not how Argus Sentinel works today:
+> - **There is no AI layer.** Scores, explanations and guidance come from deterministic code and the JSON intelligence library; no model writes or changes anything a user sees. "AI-powered", the "AI Strategy" section and the AI percentages below are the original plan, and AI summarization is explicitly out of scope now.
+> - **Five audiences, not four.** The guidance has `student`, `developer`, `bug_bounty_hunter`, `pentester` and `security_team` versions.
+> - **Passive only.** Examples here such as "Potential IDOR endpoint (pattern match)" are not detected: Argus runs Nuclei's exposure, misconfiguration and technology templates minus everything that exploits, bypasses or injects, and nothing that needs an active payload.
+> - **The checklists and "V1" scope lists at the end are the original plan**, not a record of what shipped.
+>
+> The accurate description of the current code is [README.md](README.md); contributor rules are in [CLAUDE.md](CLAUDE.md).
 
 ---
 
