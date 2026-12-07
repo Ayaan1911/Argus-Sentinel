@@ -31,7 +31,7 @@ services:
       DEMO_SCAN_DAILY_LIMIT: ${DEMO_SCAN_DAILY_LIMIT:-500}
       ENVIRONMENT: production
     # Trust forwarded addresses from Caddy only, even though other services
-    # on the private network can also reach the API.
+    # on the web network (the frontend) can also reach the API.
     command: ["/bin/sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips ${DEMO_SUBNET_PREFIX:-172.31.245}.254"]
 
   frontend:
