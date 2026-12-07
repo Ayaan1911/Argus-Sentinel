@@ -32,6 +32,7 @@ The request dump covers HTTP only: network and JavaScript templates (TCP, SSH,
 SMB...) do not pass through an HTTP proxy. The static mode covers them.
 """
 import argparse
+import hashlib
 import http.client
 import json
 import os
@@ -216,6 +217,13 @@ def wait_for(url: str, seconds: int = 180) -> None:
 # passes); anything else fails, including a reviewed template that gains a
 # flag after a templates update.
 REVIEWED_FILE = Path(__file__).with_name("passive_scope_reviewed.json")
+# Every template the production argv selects, with the hash of its content and how it was
+# classified: "auto" (no red flag: a plain read), "reviewed" (flagged, passed with a written
+# reason in REVIEWED_FILE) or "excluded" (not loaded; the reason from nuclei.py). The static
+# check fails if the loaded set, any loaded template's content or any classification differs,
+# so a templates update or a new template cannot be scanned until it has been looked at and the
+# manifest regenerated with --write-manifest (CONTRIBUTING.md, "Reviewing templates").
+MANIFEST_FILE = Path(__file__).with_name("passive_scope_manifest.json")
 TEMPLATES_DIR = Path("/opt/nuclei-templates")
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 TARGET_VAR = re.compile(r"\{\{\s*(BaseURL|RootURL|Hostname|Host|FQDN|Scheme)\s*\}\}", re.I)
@@ -402,15 +410,59 @@ def _without_exclusions(command: list[str]) -> list[str]:
     return out
 
 
-def static_check(target: str) -> int:
+def _exclusion_reason(template: dict) -> str:
+    from app.scanners.nuclei import EXCLUDE_IDS, EXCLUDE_TAGS
+    if template["id"] in EXCLUDE_IDS:
+        return f"id: {EXCLUDE_IDS[template['id']]}"
+    tags = (template.get("info") or {}).get("tags") or []
+    tags = [t.strip().lower() for t in (tags.split(",") if isinstance(tags, str) else tags)]
+    hit = [t for t in tags if t in EXCLUDE_TAGS]
+    return f"tag {hit[0]}: {EXCLUDE_TAGS[hit[0]]}" if hit else "excluded by the production argv"
+
+
+def _manifest_entry(path: str, template: dict, flags: list[str], loaded: bool, reviewed: dict, raw: bytes) -> dict:
+    if not loaded:
+        return {"id": template["id"], "status": "excluded", "reason": _exclusion_reason(template)}
+    entry = {"id": template["id"], "sha256": hashlib.sha256(raw).hexdigest()}
+    if not flags:
+        return {**entry, "status": "auto"}
+    return {**entry, "status": "reviewed", "reason": (reviewed.get(template["id"]) or {}).get("reason", "")}
+
+
+def _compare_manifest(current: dict, write: bool) -> list[str]:
+    if write:
+        MANIFEST_FILE.write_text(json.dumps(current, sort_keys=True, separators=(",", ":")).replace("},", "},\n") + "\n",
+                                 encoding="utf-8")
+        print(f"manifest written: {len(current)} templates ({MANIFEST_FILE.name})")
+        return []
+    recorded = json.loads(MANIFEST_FILE.read_text(encoding="utf-8"))
+    problems = []
+    for path in sorted(set(recorded) - set(current)):
+        problems.append(f"{path}: in the manifest but no longer selected (removed or renamed)")
+    for path in sorted(set(current) - set(recorded)):
+        problems.append(f"{path}: new template, not in the manifest ({current[path]['id']}: {current[path]['status']})")
+    for path in sorted(set(current) & set(recorded)):
+        a, b = recorded[path], current[path]
+        if a.get("sha256") != b.get("sha256"):
+            problems.append(f"{path}: content changed since it was reviewed ({b['id']})")
+        elif a["status"] != b["status"]:
+            problems.append(f"{path}: was {a['status']}, is now {b['status']} ({b['id']})")
+    if problems:
+        problems.append(f"review the changes, then regenerate with: python /scripts/check_passive_scope.py --static --write-manifest")
+    return problems
+
+
+def static_check(target: str, write_manifest: bool = False) -> int:
     loaded = _list_templates(build_command([target]))
     candidates = _list_templates(_without_exclusions(build_command([target])))
     reviewed = json.loads(REVIEWED_FILE.read_text(encoding="utf-8"))
     failures, flagged_loaded, excluded, ok = [], set(), 0, 0
+    manifest = {}
     for path in sorted(candidates):
-        with open(path, encoding="utf-8") as f:
-            template = yaml.safe_load(f)
+        raw = Path(path).read_bytes()
+        template = yaml.safe_load(raw)
         flags = red_flags(template, path)
+        manifest[path.replace(str(TEMPLATES_DIR) + "/", "")] = _manifest_entry(path, template, flags, path in loaded, reviewed, raw)
         if not flags:
             continue
         if path not in loaded:
@@ -428,8 +480,11 @@ def static_check(target: str) -> int:
             ok += 1
     failures += [f"{tid}: reviewed entry no longer matches a flagged, loaded template; remove it"
                  for tid in sorted(set(reviewed) - flagged_loaded)]
+    drift = _compare_manifest(manifest, write_manifest) if not failures else []
+    failures += drift
+    kinds = {k: sum(e["status"] == k for e in manifest.values()) for k in ("auto", "reviewed", "excluded")}
     print(f"static: {len(candidates)} templates selected, {len(loaded)} loaded; flagged: {excluded} excluded, "
-          f"{ok} reviewed, {len(failures)} problem(s)")
+          f"{ok} reviewed, {len(failures)} problem(s); manifest: {kinds}")
     if failures:
         print("\nFAIL:")
         for line in failures:
@@ -445,9 +500,11 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=8899, help="local proxy port")
     ap.add_argument("--log", help="also write the captured requests here (JSON lines)")
     ap.add_argument("--static", action="store_true", help="read template YAML instead of dumping requests")
+    ap.add_argument("--write-manifest", action="store_true",
+                    help="with --static: rewrite passive_scope_manifest.json from the current templates (after reviewing the changes)")
     args = ap.parse_args()
     if args.static:
-        return static_check(args.target)
+        return static_check(args.target, args.write_manifest)
 
     LoggingProxy.upstream = urlsplit(args.target)
     LoggingProxy.self_addr = f"127.0.0.1:{args.port}"

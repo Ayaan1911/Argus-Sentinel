@@ -109,3 +109,39 @@ def test_the_tightened_shape_rules():
     for template in (_get("{{BaseURL}}/.git/config"), _get("{{BaseURL}}/a/b.json?x=1"),
                      _get("{{BaseURL}}", {"User-Agent": "x", "Accept": "*/*", "Referer": "{{BaseURL}}"})):
         assert cps.red_flags(template) == [], template
+
+
+def test_manifest_comparison_fails_on_any_new_removed_or_changed_template(tmp_path, monkeypatch):
+    recorded = {"a/x.yaml": {"id": "x", "sha256": "1", "status": "auto"},
+                "a/y.yaml": {"id": "y", "sha256": "2", "status": "reviewed", "reason": "r"},
+                "a/z.yaml": {"id": "z", "status": "excluded", "reason": "r"}}
+    monkeypatch.setattr(cps, "MANIFEST_FILE", tmp_path / "m.json")
+    cps.MANIFEST_FILE.write_text(json.dumps(recorded), encoding="utf-8")
+    assert cps._compare_manifest(json.loads(json.dumps(recorded)), write=False) == []
+
+    new = json.loads(json.dumps(recorded))
+    new["a/n.yaml"] = {"id": "n", "sha256": "3", "status": "auto"}
+    assert any("new template" in p for p in cps._compare_manifest(new, write=False))
+
+    gone = json.loads(json.dumps(recorded)); del gone["a/x.yaml"]
+    assert any("no longer selected" in p for p in cps._compare_manifest(gone, write=False))
+
+    edited = json.loads(json.dumps(recorded)); edited["a/x.yaml"]["sha256"] = "9"
+    assert any("content changed" in p for p in cps._compare_manifest(edited, write=False))
+
+    reclassified = json.loads(json.dumps(recorded)); reclassified["a/x.yaml"]["status"] = "reviewed"
+    assert any("was auto, is now reviewed" in p for p in cps._compare_manifest(reclassified, write=False))
+
+
+def test_the_committed_manifest_covers_every_exclusion_and_review():
+    from app.scanners.nuclei import EXCLUDE_IDS
+    manifest = json.loads(cps.MANIFEST_FILE.read_text(encoding="utf-8"))
+    reviewed = json.loads(cps.REVIEWED_FILE.read_text(encoding="utf-8"))
+    by_id = {}
+    for path, e in manifest.items():
+        by_id.setdefault(e["id"], []).append(e)
+    for tid in reviewed:
+        assert any(e["status"] == "reviewed" for e in by_id[tid]), tid
+    for tid in ("aem-cached-pages", "bitbucket-auth-bypass", "ruijie-excu-shell", "linkerd-service-detect", "linkerd-badrule-detect"):
+        assert tid in EXCLUDE_IDS and all(e["status"] == "excluded" for e in by_id[tid]), tid
+    assert all(e["status"] == "excluded" or len(e["sha256"]) == 64 for e in manifest.values())
