@@ -47,7 +47,9 @@ def can_connect(cid: str, kind: str, host: str, port: int) -> bool:
     if kind == "python":
         r = docker("exec", cid, "python", "-I", "-c", PY, host, str(port))
     elif kind == "node":
-        r = docker("exec", cid, "node", "-e", NODE, host, str(port))
+        r = docker("exec", cid, "/nodejs/bin/node", "-e", NODE, host, str(port))   # distroless: not on PATH
+        if r.returncode != 0 and not r.stdout.strip():
+            sys.exit(f"cannot run the probe in {cid}: {r.stderr.strip()[:120]}")
     else:  # busybox nc
         return docker("exec", cid, "nc", "-z", "-w", "3", host, str(port)).returncode == 0
     return r.stdout.strip() == "open"

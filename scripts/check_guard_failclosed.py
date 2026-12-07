@@ -79,12 +79,22 @@ class Stack:
         r = run(["docker", "exec", "-i", container, "python", "-I", "-c", PROBE], input=json.dumps(targets), timeout=120)
         return json.loads(r.stdout.strip().splitlines()[-1])
 
+    def networks(self, service: str) -> dict:
+        return json.loads(run(["docker", "inspect", self.cid(service)]).stdout)[0]["NetworkSettings"]["Networks"]
+
     def control_probe(self, targets: list[str]) -> dict:
+        """The same probe from a container with no firewall on the stack's data and egress networks."""
         image = run(["docker", "inspect", "-f", "{{.Config.Image}}", self.cid("worker")]).stdout.strip()
-        net = run(["docker", "inspect", "-f", "{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}", self.cid("egress-guard")]).stdout.split()
-        net = [n for n in net if n.endswith("_default") or n == "default"][0]
-        r = run(["docker", "run", "--rm", "-i", "--network", net, "--entrypoint", "python", image, "-I", "-c", PROBE],
-                input=json.dumps(targets), timeout=180)
+        nets = list(self.networks("egress-guard"))
+        data = next(n for n in nets if n.endswith("_data"))
+        egress = next((n for n in nets if n.endswith("_egress")), None)
+        cid = run(["docker", "create", "-i", "--network", data, "--entrypoint", "python", image, "-I", "-c", PROBE]).stdout.strip()
+        try:
+            if egress:
+                run(["docker", "network", "connect", egress, cid])
+            r = run(["docker", "start", "-a", "-i", cid], input=json.dumps(targets), timeout=180)
+        finally:
+            run(["docker", "rm", "-f", cid])
         return json.loads(r.stdout.strip().splitlines()[-1])
 
     def guard_healthy(self) -> bool:
@@ -122,7 +132,7 @@ class Stack:
 
 
 def targets(stack: Stack) -> list[str]:
-    api_ip = run(["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}", stack.cid("api")]).stdout.split()[0]
+    api_ip = next(v["IPAddress"] for k, v in stack.networks("api").items() if k.endswith("_data"))
     return ["api:8000", f"{api_ip}:8000", "redis:6379", "db:5432", "1.1.1.1:443", "127.0.0.1:1"]
 
 

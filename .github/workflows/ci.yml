@@ -122,7 +122,9 @@ jobs:
     # firewall from inside it (audit AS-3): metadata, loopback, private ranges
     # and the Docker gateway refused over IPv4 and IPv6; Redis, Postgres, the
     # target, DNS and the internet still reachable; nmap still does a SYN scan;
-    # the worker cannot change the rules; and it does not start if they fail to load.
+    # the worker cannot change the rules; every network path between the containers is
+    # tried (N-4); and a guard broken on purpose leaves the worker with no network and
+    # makes it refuse to scan (N-11).
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -138,23 +140,13 @@ jobs:
           python3 scripts/check_egress_guard.py
           --worker "$(docker compose ps -q worker)" --guard "$(docker compose ps -q egress-guard)"
           --isolated "$(docker compose ps -q api),$(docker compose ps -q db),$(docker compose ps -q redis),$(docker compose ps -q frontend)"
-      - name: Start the public demo stack
+      - name: Check every network path between the containers (self-hosted)
+        run: python3 scripts/check_network_paths.py --project "$(basename "$PWD" | tr A-Z a-z)"
+      - name: Break the guard on purpose; the worker must stay safe and refuse to scan
+        run: python3 scripts/check_guard_failclosed.py --compose "docker compose" --api http://127.0.0.1:8000 --env-file .env
+      - name: The worker does not start when the rules cannot be loaded
         run: |
           docker compose down -v
-          DEMO_DOMAIN=localhost docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d --wait
-      - name: Check the worker's firewall (demo, no route out)
-        run: >
-          python3 scripts/check_egress_guard.py --no-internet --peers api:8000
-          --worker "$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q worker)"
-          --guard "$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q egress-guard)"
-          --isolated "$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q api),$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q db),$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q redis)"
-        env:
-          DEMO_DOMAIN: localhost
-      - name: The worker does not start when the rules cannot be loaded
-        env:
-          DEMO_DOMAIN: localhost
-        run: |
-          docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v
           cat > "$RUNNER_TEMP/broken.yml" <<'EOF'
           services:
             egress-guard:
@@ -165,6 +157,19 @@ jobs:
             echo "the worker started without a firewall"; exit 1
           fi
           test "$(docker compose -f docker-compose.yml -f "$RUNNER_TEMP/broken.yml" ps -a --format '{{.State}}' worker)" = created
+          docker compose -f docker-compose.yml -f "$RUNNER_TEMP/broken.yml" down -v
+      - name: Start the public demo stack
+        run: DEMO_DOMAIN=localhost docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d --wait
+      - name: Check the worker's firewall (demo, no route out)
+        run: >
+          python3 scripts/check_egress_guard.py --no-internet --peers api:8000
+          --worker "$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q worker)"
+          --guard "$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q egress-guard)"
+          --isolated "$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q api),$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q db),$(docker compose -f docker-compose.yml -f docker-compose.demo.yml ps -q redis)"
+        env:
+          DEMO_DOMAIN: localhost
+      - name: Check every network path between the containers (demo)
+        run: python3 scripts/check_network_paths.py --demo --project "$(basename "$PWD" | tr A-Z a-z)"
       - name: Logs of the guard and worker on failure
         if: failure()
         run: |
