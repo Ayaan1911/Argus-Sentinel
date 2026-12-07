@@ -25,7 +25,9 @@ import sys
 from pathlib import Path
 import time
 
+import asyncpg
 import pytest
+import yaml
 from sqlalchemy import create_engine as create_sync_engine
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
@@ -41,6 +43,8 @@ os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://postgres:" + "t" * 4
 os.environ.setdefault("REDIS_URL", "redis://:" + "r" * 40 + "@localhost:6379/0")
 
 TEST_CONTAINER_NAME = "argus-test-postgres"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+READY_DEADLINE_SECONDS = 90
 TEST_API_KEY = os.environ["API_KEY"]
 
 
@@ -50,6 +54,50 @@ def _docker_available() -> bool:
         return True
     except Exception:
         return False
+
+
+def postgres_test_image() -> str:
+    """The image the stack's `db` service runs, digest and all, so the tests use what ships.
+
+    One reference, in docker-compose.yml, where Dependabot's docker-compose ecosystem updates it
+    (test_image_pins.py fails on a tag without a digest).
+    """
+    compose = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    return compose["services"]["db"]["image"]
+
+
+async def _login_once(dsn: str) -> None:
+    conn = await asyncpg.connect(dsn, timeout=3)
+    try:
+        await conn.fetchval("SELECT 1")
+    finally:
+        await conn.close()
+
+
+def wait_for_postgres(dsn: str, container: str, deadline_seconds: float = READY_DEADLINE_SECONDS) -> None:
+    """Block until the real server accepts a login from the host, or fail with the container's log.
+
+    The official image starts a temporary server first (to run initdb and the init scripts),
+    listening on its Unix socket only, stops it and then starts the real one; a check run inside
+    the container (pg_isready) can pass against the temporary server. A TCP login through the
+    published port, with the driver and URL the tests use, can only succeed against the real one.
+    """
+    deadline = time.monotonic() + deadline_seconds
+    last: Exception | None = None
+    while time.monotonic() < deadline:
+        try:
+            asyncio.run(_login_once(dsn))
+            return
+        except Exception as exc:  # refused, reset, timed out, "starting up": all mean not yet
+            last = exc
+            time.sleep(0.5)
+    logs = subprocess.run(["docker", "logs", "--tail", "20", container], capture_output=True, text=True, errors="replace")
+    pytest.fail(
+        f"Postgres test container {container} did not accept a login within {deadline_seconds:.0f} s "
+        f"(last error: {type(last).__name__}: {last}). Container log tail: "
+        f"{logs.stdout}{logs.stderr}",
+        pytrace=False,
+    )
 
 
 def _find_free_port() -> int:
@@ -73,27 +121,16 @@ def postgres_engines():
             "-e", "POSTGRES_PASSWORD=test",
             "-e", "POSTGRES_DB=argus_test",
             "-p", f"{port}:5432",
-            "postgres:15-alpine",
+            postgres_test_image(),
         ],
         check=True, capture_output=True,
     )
 
     try:
-        ready = False
-        for _ in range(60):
-            result = subprocess.run(
-                ["docker", "exec", TEST_CONTAINER_NAME, "pg_isready", "-U", "test"],
-                capture_output=True,
-            )
-            if result.returncode == 0:
-                ready = True
-                break
-            time.sleep(0.5)
-        if not ready:
-            pytest.skip("Postgres test container did not become ready in time")
+        sync_url = f"postgresql://test:test@localhost:{port}/argus_test"
+        wait_for_postgres(sync_url, TEST_CONTAINER_NAME)
 
         async_url = f"postgresql+asyncpg://test:test@localhost:{port}/argus_test"
-        sync_url = f"postgresql://test:test@localhost:{port}/argus_test"
 
         import app.database as database_module
         import app.tasks.scan_tasks as scan_tasks_module

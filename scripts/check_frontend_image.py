@@ -303,7 +303,7 @@ def main() -> int:
     ap.add_argument("image")
     ap.add_argument("--demo", action="store_true")
     ap.add_argument("--key-from-env-file", help="also search for the API_KEY value in this env file")
-    ap.add_argument("--upstream-image", default="python:3.11-slim")
+    ap.add_argument("--upstream-image", default="python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34")
     args = ap.parse_args()
 
     keys: list[bytes] = []

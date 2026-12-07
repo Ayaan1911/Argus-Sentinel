@@ -50,3 +50,21 @@ def test_dockerfile_bases_are_pinned_by_digest():
               if l.startswith("FROM ") and " AS " in l.upper()}
     unpinned = [(f, i) for f, i in froms if not DIGEST.search(i) and i not in stages]
     assert len(froms) >= 7 and not unpinned, unpinned
+
+
+def test_the_test_postgres_image_is_the_stacks_pinned_db_image():
+    """conftest's throwaway Postgres reads the db image from docker-compose.yml: one reference, which Dependabot updates."""
+    from tests.conftest import postgres_test_image
+
+    compose = yaml.load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"), Loader=_Loader)
+    assert postgres_test_image() == compose["services"]["db"]["image"]
+    assert DIGEST.search(postgres_test_image())
+
+
+def test_check_scripts_default_images_are_pinned_and_match_the_backend_base():
+    """scripts/check_frontend_image.py runs a stub upstream in `python:3.11-slim`: same digest as backend/Dockerfile."""
+    script = (ROOT / "scripts" / "check_frontend_image.py").read_text(encoding="utf-8")
+    m = re.search(r'"--upstream-image",\s*default="([^"]+)"', script)
+    assert m, "the --upstream-image default moved; update this test"
+    base = re.search(r"^FROM (python:\S+)", (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8"), re.M).group(1)
+    assert DIGEST.search(m.group(1)) and m.group(1) == base
