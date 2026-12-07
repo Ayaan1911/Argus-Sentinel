@@ -108,6 +108,9 @@ def test_api_responses_carry_security_headers():
     assert headers["x-frame-options"] == "DENY"
     assert headers["referrer-policy"] == "no-referrer"
     assert "frame-ancestors 'none'" in headers["content-security-policy"]
+    # All seven, the same set the UI's nginx sends (audit AS-9).
+    for name in ("permissions-policy", "cross-origin-opener-policy", "cross-origin-resource-policy"):
+        assert headers[name], name
 
 
 def test_health_says_nothing_but_its_verdict():

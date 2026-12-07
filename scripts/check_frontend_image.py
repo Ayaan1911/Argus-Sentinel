@@ -26,6 +26,7 @@ import io
 import json
 import re
 import secrets
+import socket
 import subprocess
 import sys
 import tarfile
@@ -41,7 +42,10 @@ ECHO = (
     "    def do_GET(self):\n"
     "        k=self.headers.get('X-API-Key')\n"
     "        print('KEYHASH', hashlib.sha256(k.encode()).hexdigest()[:12] if k else 'none', flush=True)\n"
-    "        self.send_response(200); self.end_headers(); self.wfile.write(b'ok')\n"
+            "        self.send_response(200)\n"
+    "        if self.path.endswith('/conflict'):\n"
+    "            for k,v in (('X-Frame-Options','ALLOWALL'),('Content-Security-Policy','default-src *'),('X-Content-Type-Options','sniff'),('Cross-Origin-Resource-Policy','cross-origin')): self.send_header(k,v)\n"
+    "        self.end_headers(); self.wfile.write(b'ok')\n"
     "    def log_message(self,*a): pass\n"
     "http.server.HTTPServer(('0.0.0.0',9000),H).serve_forever()\n"
 )
@@ -141,6 +145,69 @@ def check_headers(base: str) -> None:
     ok("https://" not in html and "http://" not in html, "index.html references no other origin")
 
 
+SEVEN = ("content-security-policy", "x-content-type-options", "x-frame-options", "referrer-policy",
+         "permissions-policy", "cross-origin-opener-policy", "cross-origin-resource-policy")
+API_CSP = "default-src 'none'; frame-ancestors 'none'"
+
+
+def raw_request(base: str, payload: bytes) -> tuple[int, dict, str]:
+    """Send bytes as they are (a malformed request needs no HTTP client) and read the response head."""
+    host, port = base.removeprefix("http://").split(":")
+    with socket.create_connection((host, int(port)), timeout=8) as sock:
+        sock.sendall(payload)
+        data = b""
+        while b"\r\n\r\n" not in data:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            data += chunk
+    lines = data.split(b"\r\n\r\n")[0].decode("latin-1").split("\r\n")
+    pairs = [ln.split(":", 1) for ln in lines[1:] if ":" in ln]
+    headers: dict[str, list[str]] = {}
+    for k, v in pairs:
+        headers.setdefault(k.strip().lower(), []).append(v.strip())
+    return int(lines[0].split()[1]), headers, lines[0]
+
+
+def check_seven(label: str, headers: dict, api: bool = False) -> None:
+    """Each of the seven headers once, with our value (the API's CSP for /api/)."""
+    once = all(len(headers.get(h, [])) == 1 for h in SEVEN)
+    ok(once, f"{label}: all seven security headers, each exactly once")
+    if once and api:
+        ok(headers["content-security-policy"] == [API_CSP] and headers["x-frame-options"] == ["DENY"]
+           and headers["x-content-type-options"] == ["nosniff"] and headers["cross-origin-resource-policy"] == ["same-origin"],
+           f"{label}: our values, not the upstream's")
+
+
+def check_error_paths(base: str, self_hosted: bool) -> None:
+    """Every response nginx makes itself carries the headers, and nginx answers only the methods it should (AS-9, N-2)."""
+    get = lambda path, extra=b"": raw_request(base, b"GET " + path + b" HTTP/1.1\r\nHost: x\r\nConnection: close\r\n" + extra + b"\r\n")
+    cases = [
+        ("404 for a missing asset", get(b"/assets/nope.js"), 404),
+        ("405 for TRACE", raw_request(base, b"TRACE / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"), 405),
+        ("405 for PUT", raw_request(base, b"PUT / HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"), 405),
+        ("405 for CONNECT", raw_request(base, b"CONNECT example.com:443 HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"), 405),
+        ("414 for a URI of 9,000 bytes", get(b"/" + b"a" * 9000), 414),
+        ("400 for a malformed request", raw_request(base, b"GET / HTTP/1.1\r\nHost: x\r\nContent-Length: -1\r\nConnection: close\r\n\r\n"), 400),
+        ("200 for the app", get(b"/"), 200),
+    ]
+    if self_hosted:
+        cases += [
+            ("301 for /api", raw_request(base, b"GET /api HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n"), 301),
+            ("413 for a 70 kB body", raw_request(base, b"POST /api/v1/scans/ HTTP/1.1\r\nHost: x\r\nContent-Length: 70000\r\nConnection: close\r\n\r\n" + b"a" * 70000), 413),
+        ]
+    for label, (status, headers, line), want in cases:
+        ok(status == want, f"{label}: {line}")
+        check_seven(label, headers)
+    if self_hosted:
+        status, headers, _ = raw_request(base, b"GET /api HTTP/1.1\r\nHost: evil.example:9999\r\nConnection: close\r\n\r\n")
+        loc = headers.get("location", [""])[0]
+        ok(loc == "/api/", f"the /api redirect is relative and reflects neither the Host header nor the port ({loc!r})")
+    ok(raw_request(base, b"TRACE / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")[0] == 405
+       and raw_request(base, b"OPTIONS / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")[0] == 405,
+       "TRACE and OPTIONS are refused")
+
+
 def host_port(container: str) -> str:
     out = sh("port", container, "8080/tcp").stdout.split()[0]
     return out.replace("0.0.0.0", "127.0.0.1")
@@ -159,6 +226,7 @@ def check_demo(image: str, keys: list[bytes]) -> None:
         ok(wait_http(base + "/api/v1/scans/") == 200 and b'id="root"' in urllib.request.urlopen(base + "/api/v1/scans/").read(),
            "demo image does not proxy /api (Caddy does)")
         ok(sh("exec", name, "id", "-u").stdout.strip() == "101", "demo image runs as uid 101")
+        check_error_paths(base, self_hosted=False)
     finally:
         sh("rm", "-f", name, check=False)
 
@@ -205,6 +273,24 @@ def check_self_hosted(image: str, keys: list[bytes], upstream_image: str) -> Non
         except urllib.error.HTTPError as e:
             code = e.code
         ok(code == 413, f"request bodies over 64k are refused by the proxy ({code})")
+        check_error_paths(base, self_hosted=True)
+        # /api/ responses: all seven, once each, and the upstream's own values (here hostile) are replaced.
+        status, headers, line = raw_request(base, b"GET /api/v1/scans/ HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+        ok(status == 200, f"proxied /api/ answers ({line})")
+        check_seven("/api/ response from an upstream that sets none", headers, api=True)
+        status, headers, _ = raw_request(base, b"GET /api/v1/conflict HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+        check_seven("/api/ response from an upstream that sets hostile values", headers, api=True)
+        bad = f"chk-bad-{secrets.token_hex(3)}"
+        sh("run", "-d", "--name", bad, "-p", "127.0.0.1::8080", "-e", f"API_KEY={canary}", "-e", "API_UPSTREAM=http://127.0.0.1:1",
+           "--read-only", "--tmpfs", "/tmp", "--tmpfs", "/etc/nginx/conf.d:uid=101,gid=101,mode=0755", "--cap-drop", "ALL", image)
+        try:
+            bbase = f"http://{host_port(bad)}"
+            wait_http(bbase + "/")
+            status, headers, line = raw_request(bbase, b"GET /api/x HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+            ok(status == 502, f"502 when the API is down: {line}")
+            check_seven("502 when the API is down", headers, api=True)
+        finally:
+            sh("rm", "-f", bad, check=False)
         rendered = sh("exec", front, "cat", "/etc/nginx/conf.d/default.conf").stdout
         ok(canary in rendered and "proxy_set_header X-API-Key" in rendered, "the key exists only in the rendered runtime config")
     finally:

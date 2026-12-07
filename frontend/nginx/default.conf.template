@@ -5,6 +5,16 @@ server {
     listen 8080;
     server_name _;
     server_tokens off;
+    # A redirect (/api -> /api/) names neither the container port nor the request's Host header.
+    absolute_redirect off;
+
+    # The seven security headers go on every response nginx makes itself, whatever its status
+    # (400, 405, 413, 414, 502, redirects, 404): "always" at server level, which every location
+    # below that adds no header of its own inherits (audit AS-9, N-2).
+    include /etc/nginx/security-headers.conf;
+
+    # The UI and the API use GET, HEAD, POST and DELETE; TRACE, CONNECT, PUT and the rest are refused here.
+    if ($request_method !~ ^(GET|HEAD|POST|DELETE)$) { return 405; }
 
     root /usr/share/nginx/html;
     index index.html;
@@ -16,6 +26,16 @@ server {
     resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
 
     location /api/ {
+        # This location adds headers of its own, so it does not inherit the server's: its set
+        # (the same seven, the CSP of a JSON API) replaces whatever the API sent under those names.
+        include /etc/nginx/security-headers-api.conf;
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Permissions-Policy;
+        proxy_hide_header Cross-Origin-Opener-Policy;
+        proxy_hide_header Cross-Origin-Resource-Policy;
         set $api_upstream ${API_UPSTREAM};
         proxy_pass $api_upstream;
         proxy_http_version 1.1;
@@ -30,7 +50,15 @@ server {
         proxy_read_timeout 60s;
     }
 
+    # A file that does not exist under /assets/ is a 404, not the app's HTML with a 200.
+    location /assets/ {
+        if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+        try_files $uri =404;
+        include /etc/nginx/security-headers.conf;
+    }
+
     location / {
+        if ($request_method !~ ^(GET|HEAD)$) { return 405; }
         include /etc/nginx/security-headers.conf;
         try_files $uri $uri/ /index.html;
     }
