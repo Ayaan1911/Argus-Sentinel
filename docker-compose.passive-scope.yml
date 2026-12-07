@@ -8,7 +8,7 @@
 # with no route out, no published ports, no .env, no database or Redis, and no egress guard
 # (the guard would refuse the proxy on loopback, which is the point of the check). The checker
 # is mounted read-only; everything else comes from the image.
-# CI points ARGUS_BACKEND_IMAGE at the image it already built and passes --no-build.
+# CI points ARGUS_BACKEND_IMAGE at the image it already built; Compose builds only if that image is missing.
 name: argus-passive-scope
 
 services:

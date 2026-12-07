@@ -103,7 +103,7 @@ jobs:
       - name: Passive-scope request dump (a project of its own with Nuclei and Juice Shop only, no route out, no guard)
         env:
           ARGUS_BACKEND_IMAGE: argus-backend:ci
-        run: docker compose -f docker-compose.passive-scope.yml run --rm --no-build nuclei
+        run: docker compose -f docker-compose.passive-scope.yml run --rm nuclei
       - name: Scan with Trivy
         run: |
           mkdir -p trivy

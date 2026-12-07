@@ -18,6 +18,7 @@ The key in --env-file is read here and sent as a header; it is never printed.
 """
 import argparse
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -25,7 +26,9 @@ import sys
 import tempfile
 import time
 import urllib.request
+from pathlib import Path
 
+BASE_COMPOSE_FILE = Path(__file__).resolve().parent.parent / "docker-compose.yml"
 failures: list[str] = []
 PROBE = r'''
 import json, socket, sys
@@ -53,9 +56,32 @@ def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **kw)
 
 
+def default_compose_files() -> list[str]:
+    """The files `docker compose` itself would use with no -f: $COMPOSE_FILE, else docker-compose.yml and its override."""
+    env = os.environ.get("COMPOSE_FILE")
+    if env:
+        return [f for f in env.split(os.environ.get("COMPOSE_PATH_SEPARATOR", os.pathsep)) if f]
+    override = BASE_COMPOSE_FILE.with_name("docker-compose.override.yml")
+    return [str(BASE_COMPOSE_FILE)] + ([str(override)] if override.is_file() else [])
+
+
+def compose_command(compose: str) -> list[str]:
+    """The compose command with its file list spelled out.
+
+    `docker compose -f override.yml ...` ignores the files it would otherwise find, and this
+    script always adds its own override. So unless --compose already names files, the files
+    compose would have used go in first (CI passes plain "docker compose"; a local run that
+    named its files hid this once).
+    """
+    cmd = shlex.split(compose)
+    if any(a in ("-f", "--file") or a.startswith("--file=") or (a.startswith("-f") and len(a) > 2) for a in cmd):
+        return cmd
+    return [*cmd, *[x for f in default_compose_files() for x in ("-f", f)]]
+
+
 class Stack:
     def __init__(self, compose: str, api: str, env_file: str | None):
-        self.compose = shlex.split(compose)
+        self.compose = compose_command(compose)
         self.api = api.rstrip("/")
         self.key = None
         if env_file:
@@ -73,7 +99,14 @@ class Stack:
                     + (f"      EGRESS_ALLOW: \"{allow}\"\n" if allow else ""))
 
     def cid(self, service: str) -> str:
-        return self.dc("ps", "-aq", service).stdout.split()[0]
+        r = self.dc("ps", "-aq", service)
+        ids = r.stdout.split()
+        if not ids:
+            raise RuntimeError(
+                f"no container found for service {service!r} (compose: {' '.join(self.compose)}; "
+                f"exit {r.returncode}; {r.stderr.strip()[:200] or 'no error output'}). "
+                "Is the stack up, and does --compose name the files it was started with?")
+        return ids[0]
 
     def probe(self, container: str, targets: list[str]) -> dict:
         r = run(["docker", "exec", "-i", container, "python", "-I", "-c", PROBE], input=json.dumps(targets), timeout=120)
