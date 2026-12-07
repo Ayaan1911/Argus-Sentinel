@@ -16,3 +16,5 @@ jsonschema
 defusedxml
 # scripts/check_passive_scope.py --static reads template YAML (also an extra of uvicorn[standard])
 pyyaml
+# Upgrades the base image's setuptools, whose vendored wheel and jaraco.context have known vulnerabilities (audit SC-3, N-5): installed here with a hash like everything else.
+setuptools

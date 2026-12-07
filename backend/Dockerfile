@@ -93,9 +93,9 @@ RUN apt-get update && apt-get upgrade -y \
 ENV NMAP_PRIVILEGED=1
 
 COPY requirements.txt .
-# setuptools upgrade: the base image's copy vendors vulnerable wheel and
-# jaraco.context releases.
-RUN pip install --no-cache-dir --upgrade setuptools && pip install --no-cache-dir --require-hashes -r requirements.txt
+# Everything, setuptools included (it replaces the base image's copy, which vendors
+# vulnerable wheel and jaraco.context releases), comes from the hashed lockfile.
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 
 COPY . .
 RUN chmod +x start.sh \
