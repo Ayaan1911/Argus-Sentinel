@@ -4,6 +4,7 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from app.config import settings
+from app.dependencies.auth import api_key_matches
 
 
 def rate_limit_key(request: Request) -> str:
@@ -11,8 +12,15 @@ def rate_limit_key(request: Request) -> str:
     # by remote address (Caddy's X-Forwarded-For, trusted by the API).
     if settings.DEMO_MODE:
         return get_remote_address(request)
-    api_key = request.headers.get("x-api-key")
-    return api_key if api_key else get_remote_address(request)
+    # The shared bucket is for requests that present the real key. Anything else
+    # (no key, a wrong or malformed one) is counted against its own address, so a
+    # caller who does not hold the key cannot choose, or use up, anyone else's
+    # bucket (audit N-3). Through the UI's nginx every browser carries the real
+    # key, so they share one bucket by design.
+    presented = request.headers.get("x-api-key")
+    if presented and api_key_matches(presented):
+        return "api-key"
+    return get_remote_address(request)
 
 
 def _default_limit() -> str:
