@@ -105,7 +105,25 @@ Scope: full repository at `main` = `2f6811c`, all 17 remote branches (history ch
 
 **Corrections to this audit's own numbers (N-14):** the gitleaks commit counts (105, 129, 138) came from different runs at different times; the last run (`gitleaks git`) scanned 161 commits with no leaks. The frontend Trivy figures "0/34" and "0/20" are from earlier builds; the current figure is 0 at every severity. "41 fixed" counted the open and accepted entries; the summary above has the right totals.
 
-**Final checks (2026-12-07, eighth pass):** backend suite 506 passed, 0 skipped, with Docker; frontend 50 passed and a production build; intelligence validator, 45 entries; demo isolation check; both passive-scope modes and the manifest; `gitleaks git` over 161 commits, no leaks (a `gitleaks dir` of the working tree reports hits only in gitignored local paths, `.scratch/` and `.env`, none in a tracked file); Trivy: api+worker 0 CRITICAL / 104 HIGH (unchanged from 104/0/0 reported before), frontend 0, frontend-demo 0, egress-guard 0 at every severity. The third-party images, scanned for information, carry their own findings: `postgres:15-alpine` 1 CRITICAL (CVE-2025-68121, the Go standard library in `gosu`; the tag now points at a newer digest, `71280c8…`, which was not scanned or adopted: Docker Desktop stopped during that scan, see the report), Juice Shop 7 CRITICAL (it is deliberately vulnerable and isolated), Redis 0, Caddy 0; the CI gate covers only the four images this repository builds. Two real scans of Juice Shop, self-hosted and demo, each gave 15 findings (13 Nuclei, 1 nmap, 1 httpx), the same set as before: none of the 23 newly excluded templates matched Juice Shop, and the only difference is the nmap finding's title.
+**Final checks (2026-12-07, eighth pass):** backend suite 506 passed, 0 skipped, with Docker; frontend 50 passed and a production build; intelligence validator, 45 entries; demo isolation check; both passive-scope modes and the manifest; `gitleaks git` over 161 commits, no leaks (a `gitleaks dir` of the working tree reports hits only in gitignored local paths, `.scratch/` and `.env`, none in a tracked file); Trivy: api+worker 0 CRITICAL / 104 HIGH (unchanged from 104/0/0 reported before), frontend 0, frontend-demo 0, egress-guard 0 at every severity. The third-party images (Postgres, Redis, Juice Shop, Caddy) are scanned for information only and are not gated; their numbers and the one Postgres CRITICAL are under "Image scans" below. Two real scans of Juice Shop, self-hosted and demo, each gave 15 findings (13 Nuclei, 1 nmap, 1 httpx), the same set as before: none of the 23 newly excluded templates matched Juice Shop, and the only difference is the nmap finding's title.
+
+**Image scans (Trivy 0.77.0, same vulnerability database for every row).** The claim is: **0 CRITICAL in every image Argus builds** (api and worker share one image; frontend; demo frontend; egress guard), which the CI `images` job gates. The images Argus pulls (Postgres, Redis, Juice Shop, Caddy) are scanned for information only and are not gated:
+
+| Image | CRITICAL | HIGH | MEDIUM | LOW | UNKNOWN |
+|---|---|---|---|---|---|
+| `postgres:15-alpine` pinned, `23799e52…` (in use) | 1 | 39 | 45 | 16 | 1 |
+| `postgres:15-alpine` newer digest, `71280c83ff4f…0875` (not adopted) | 1 | 39 | 44 | 16 | 1 |
+| Redis (pinned digest) | 0 | 7 | 11 | 10 | 0 |
+| Caddy (demo, pinned digest) | 0 | 9 | 18 | 10 | 1 |
+| Juice Shop (pinned digest) | 7 | 42 | 77 | 23 | 0 |
+
+Juice Shop is deliberately vulnerable and sits on an internal network of its own. The Postgres CRITICAL is the same one in both digests: **CVE-2025-68121 in the Go standard library compiled into `/usr/local/bin/gosu`.** The newer digest was not adopted because it does not reach 0 CRITICAL. The finding is real but not reachable in how Argus runs the image, and the evidence is from the running stack (2026-12-07, read-only commands):
+- The container is started with `user: postgres`, `cap_drop: [ALL]` and `no-new-privileges`. Its main process (PID 1, the postmaster) and every child, including the connections from the API and worker, run as uid 70 (`docker top`: all processes `70`); no process is root.
+- `gosu` is not in the process list and the container's startup log never mentions it.
+- The only call of `gosu` in the image's entrypoint (`docker-entrypoint.sh`, line 343) is inside `if [ "$(id -u)" = '0' ]`, which re-runs the script as the postgres user. The container never starts as root, so that branch is not taken. `gosu` is present on disk (`/usr/local/bin/gosu`, root-owned, about 1.8 MB) and nothing executes it.
+- The stack started on this image and the API read the database through it (`GET /api/v1/scans/` returned 200 with the scans, `alembic_version` readable as user `postgres`).
+This is a statement about how Argus starts the container, not about the image: anyone who runs the same image as root (the compose file's `user:` removed) would execute `gosu` once at startup. The image and variant were not changed. Dependabot's `docker-compose` entry will propose a newer digest, which should be adopted when its scan has 0 CRITICAL.
+
 
 ---
 
