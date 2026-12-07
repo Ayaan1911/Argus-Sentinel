@@ -96,11 +96,15 @@ def is_valid_hostname(host: str) -> bool:
     return 0 < len(host) <= 253 and all(_LABEL.fullmatch(label) for label in host.split("."))
 
 
-def blocked_address(host: str) -> str | None:
+def blocked_address(host: str, resolve: bool = True) -> str | None:
     """The first blocked address `host` is, or resolves to; None if every one
     is public. Resolves all A and AAAA records through the system resolver and
     rejects on any single blocked record, so a name with one good and one bad
-    record fails. Raises TargetRejected when it cannot give a verdict."""
+    record fails. Raises TargetRejected when it cannot give a verdict.
+
+    resolve=False judges only what needs no DNS (an IP literal, the shape of a
+    hostname) and lets a well-formed name through: the API's request model uses it,
+    because getaddrinfo blocks, and the route then resolves in a worker thread (N-8)."""
     if not host.isascii():
         raise TargetRejected("hostname must be ASCII; use the punycode form", "invalid")
     ip = parse_ip_literal(host)
@@ -109,6 +113,8 @@ def blocked_address(host: str) -> str | None:
     else:
         if not is_valid_hostname(host):
             raise TargetRejected(f"'{host}' is not a valid hostname", "invalid")
+        if not resolve:
+            return None
         try:
             addresses = list(dict.fromkeys(i[4][0] for i in socket.getaddrinfo(host, None)))
         except (socket.gaierror, UnicodeError) as e:
@@ -148,9 +154,19 @@ def is_outdated(version: str, min_secure_version: str) -> bool | None:
     return observed < floor
 
 
-async def _drain(stream: asyncio.StreamReader, sink: list[bytes]) -> None:
+# Each of stdout and stderr keeps at most this much; the rest is read and thrown away so
+# the child never blocks on a full pipe but the worker's memory stays bounded (audit N-8).
+MAX_OUTPUT_BYTES = 64 * 1024 * 1024
+
+
+async def _drain(stream: asyncio.StreamReader, sink: list[bytes], overflow: list[bool]) -> None:
+    kept = 0
     while chunk := await stream.read(65536):
-        sink.append(chunk)
+        if kept + len(chunk) <= MAX_OUTPUT_BYTES:
+            sink.append(chunk)
+            kept += len(chunk)
+        else:
+            overflow[0] = True
 
 
 async def run_subprocess(command: list[str], timeout: int = 300, input_bytes: bytes | None = None):
@@ -178,8 +194,8 @@ async def run_subprocess(command: list[str], timeout: int = 300, input_bytes: by
         return "", "", {"status": "failed",
                         "detail": f"{os.path.basename(command[0])}: not permitted to run (missing container capability?)"}
 
-    out, err = [], []
-    readers = asyncio.gather(_drain(proc.stdout, out), _drain(proc.stderr, err))
+    out, err, overflow = [], [], [False]
+    readers = asyncio.gather(_drain(proc.stdout, out, overflow), _drain(proc.stderr, err, overflow))
     timed_out = False
     try:
         async with asyncio.timeout(timeout):
@@ -211,6 +227,11 @@ async def run_subprocess(command: list[str], timeout: int = 300, input_bytes: by
 
     if timed_out:
         return stdout, stderr, {"status": "timeout", "detail": f"exceeded {timeout}s"}
+
+    if overflow[0]:
+        # What was kept is the start of the output; it may end mid-record, so it is a failure, not a success.
+        logger.warning("%s wrote more than %d bytes; the rest was discarded", os.path.basename(command[0]), MAX_OUTPUT_BYTES)
+        return stdout, stderr, {"status": "failed", "detail": "output exceeded the size limit"}
 
     if proc.returncode != 0:
         # The tool's own stderr can hold paths and fragments of what it read

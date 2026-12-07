@@ -182,15 +182,100 @@ def test_demo_mode_still_allows_only_the_bundled_target(dns, monkeypatch):
 # --- the API accepts the same rules ---
 
 @pytest.mark.parametrize("target", ["100.100.100.200", "192.0.0.192", "[fd00:ec2::254]",
-                                    "[::ffff:127.0.0.1]", "2130706433", "0x7f.1", "metadata.example.com"])
-def test_scan_create_schema_rejects(target, dns):
+                                    "[::ffff:127.0.0.1]", "2130706433", "0x7f.1", "bad..name"])
+def test_scan_create_schema_rejects_what_needs_no_dns(target, no_dns):
     from pydantic import ValidationError
 
     from app.schemas.scan import ScanCreate
 
-    dns["metadata.example.com"] = ["169.254.169.254"]
     with pytest.raises(ValidationError):
         ScanCreate(target=target)
+
+
+def test_scan_create_schema_does_not_resolve_names(no_dns):
+    from app.schemas.scan import ScanCreate
+
+    assert ScanCreate(target="Example.COM").target == "example.com"  # the route resolves, in a thread
+
+
+def test_the_route_resolves_off_the_event_loop_and_refuses_with_a_422(dns, monkeypatch):
+    import asyncio
+    import threading
+
+    from fastapi.exceptions import RequestValidationError
+
+    from app.routers.scans import resolve_target
+
+    dns["metadata.example.com"] = ["169.254.169.254"]
+    dns["good.example.com"] = [PUBLIC_V4]
+    seen = []
+    real = socket.getaddrinfo
+
+    def spy(*a, **k):
+        seen.append(threading.current_thread() is threading.main_thread())
+        return real(*a, **k)
+
+    monkeypatch.setattr(socket, "getaddrinfo", spy)
+
+    async def go():
+        await resolve_target("good.example.com")
+        with pytest.raises(RequestValidationError) as e:
+            await resolve_target("metadata.example.com")
+        return e.value.errors()[0]
+
+    err = asyncio.run(go())
+    assert seen == [False, False], "getaddrinfo ran on the event loop's own thread"
+    assert err["loc"] == ("body", "target") and "169.254.169.254" in err["msg"]
+
+
+def test_a_resolver_that_never_answers_is_a_422_after_the_deadline_and_the_loop_stays_free(dns, monkeypatch):
+    import asyncio
+    import threading
+    import time
+
+    from fastapi.exceptions import RequestValidationError
+
+    import app.routers.scans as scans
+
+    release = threading.Event()
+    monkeypatch.setattr(scans, "DNS_TIMEOUT_SECONDS", 0.3)
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: release.wait(5) or [])
+
+    async def go():
+        ticks = 0
+
+        async def heartbeat():
+            nonlocal ticks
+            while True:
+                await asyncio.sleep(0.02)
+                ticks += 1
+
+        beat = asyncio.create_task(heartbeat())
+        started = time.monotonic()
+        with pytest.raises(RequestValidationError) as e:
+            await scans.resolve_target("slow.example.com")
+        beat.cancel()
+        return time.monotonic() - started, ticks, e.value.errors()[0]["msg"]
+
+    try:
+        took, ticks, msg = asyncio.run(go())
+    finally:
+        release.set()
+    assert 0.25 < took < 2 and ticks >= 5, (took, ticks)  # the loop kept running while the lookup hung
+    assert "no answer" in msg
+
+
+@pytest.mark.parametrize("target, expect", [("metadata.example.com", 422), ("good.example.com", 200)])
+def test_the_api_applies_the_same_rules_to_names(client, auth_headers, target, expect, monkeypatch):
+    from unittest.mock import patch
+
+    real, answers = socket.getaddrinfo, {"metadata.example.com": "169.254.169.254", "good.example.com": PUBLIC_V4}
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, *a, **k: _records(answers[host]) if host in answers else real(host, *a, **k))
+    with patch("app.routers.scans.run_scan"):
+        r = client.post("/api/v1/scans/", json={"target": target}, headers=auth_headers)
+    assert r.status_code == expect, r.text
+    if expect == 422:
+        assert r.json()["error"] == "validation_error" and "169.254.169.254" in str(r.json()["detail"])
 
 
 # --- discovered subdomains: screened at every handoff, with fresh DNS ---

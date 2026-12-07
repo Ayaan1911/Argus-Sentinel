@@ -89,6 +89,9 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@db:5432/argus
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    # A real init as PID 1 (docker's tini): signals reach the server, which then exits
+    # on `docker stop` in a second or two instead of waiting out the 10 s kill timer.
+    init: true
     # Runs as the image's unprivileged user (backend/Dockerfile) and needs no
     # Linux capabilities at all.
     cap_drop: [ALL]
@@ -114,6 +117,7 @@ services:
     # The beat schedule file goes in /tmp: the unprivileged user cannot write
     # to /app in the demo image (no source bind mount there).
     command: celery -A app.tasks.celery_app worker --loglevel=info -B -s /tmp/celerybeat-schedule
+    init: true  # SIGTERM reaches celery (warm shutdown) and its children are reaped
     # Read-only: the worker runs scanners against hostile targets, so it must
     # not be able to modify the host's source tree.
     volumes:
@@ -170,6 +174,8 @@ services:
     # data: Redis and Postgres; target: Juice Shop; egress: the only route to the internet.
     # The worker uses this namespace and nothing else.
     networks: [data, target, egress]
+    # The script is a shell loop: as PID 1 it would ignore SIGTERM (exit 137 after 10 s).
+    init: true
     environment:
       EGRESS_ALLOW: "redis:6379 db:5432 juice-shop:*"
     cap_drop: [ALL]

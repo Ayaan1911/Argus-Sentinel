@@ -178,3 +178,18 @@ def test_egress_guard_blocks_exactly_what_the_app_blocks():
     # The metadata addresses named in the audit sit inside it.
     for ip in ("169.254.169.254", "100.100.100.200", "192.0.0.192", "fd00:ec2::254", "::1", "127.0.0.1"):
         assert any(ipaddress.ip_address(ip) in net for net in listed), ip
+
+
+def test_run_subprocess_caps_what_it_keeps_and_still_finishes(monkeypatch):
+    """A tool that writes without end cannot grow the worker's memory without bound (audit N-8):
+    the first MAX_OUTPUT_BYTES are kept, the rest is read and discarded, and the run is a failure."""
+    import sys
+
+    import app.scanners.utils as utils
+
+    monkeypatch.setattr(utils, "MAX_OUTPUT_BYTES", 100_000)
+    code = "import sys\nfor _ in range(200): sys.stdout.write('x' * 10_000)\nsys.stdout.flush()\nprint('done', file=sys.stderr)"
+    out, err, status = asyncio.run(run_subprocess([sys.executable, "-c", code]))
+    assert status["status"] == "failed" and "size limit" in status["detail"]
+    assert 0 < len(out) <= 100_000  # 2 MB written; only whole chunks that fit under the cap are kept
+    assert err.strip() == "done"

@@ -16,7 +16,9 @@ ALLOWED_INTERNAL_HOSTNAMES = {"juice-shop"}
 DEMO_ALLOWED_TARGETS = {"juice-shop"}
 
 
-def validate_scan_target(raw_target: str) -> str:
+def validate_scan_target(raw_target: str, resolve: bool = True) -> str:
+    """The normalized target, or TargetRejected. resolve=False skips the DNS lookup (see
+    blocked_address); a caller on the event loop passes it and resolves in a thread."""
     hostname = normalize_target(raw_target)
     if not hostname:
         raise ValueError("target is required")
@@ -40,7 +42,7 @@ def validate_scan_target(raw_target: str) -> str:
     # ponytail: this resolves once at queue time. scan_tasks re-resolves at every
     # scanner handoff, but each tool still resolves again itself, so a rebind
     # inside that gap needs IP pinning or a worker egress firewall (AS-3).
-    blocked = blocked_address(hostname)
+    blocked = blocked_address(hostname, resolve)
     if blocked:
         raise TargetRejected(
             f"Target '{hostname}' is or resolves to a disallowed address ({blocked}); "
@@ -66,11 +68,13 @@ class ScanCreate(ScanBase):
 
     # Input only. ScanRead must not run this: it is a live DNS lookup, so an
     # expired domain or a target that has since become internal made every
-    # stored scan of it return 500 (audit AS-8).
+    # stored scan of it return 500 (audit AS-8). The model itself does not
+    # resolve names: this runs on the event loop and getaddrinfo blocks. The
+    # route (routers/scans.py, resolve_target) does that lookup in a thread.
     @field_validator("target")
     @classmethod
     def _validate_target(cls, v: str) -> str:
-        return validate_scan_target(v)
+        return validate_scan_target(v, resolve=False)
 
     # Bypasses reuse of a recent completed scan for the same target
     # (see routers/scans.py's create_scan) and forces a fresh one.

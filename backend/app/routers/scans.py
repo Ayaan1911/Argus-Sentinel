@@ -1,4 +1,7 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload, noload
@@ -14,9 +17,9 @@ from app.database import get_db
 from app.models.scan import Scan
 from app.models.finding import Finding
 from app.rate_limit import limiter
-from app.schemas.scan import ScanCreate, ScanRead
+from app.schemas.scan import ScanCreate, ScanRead, validate_scan_target
 from app.schemas.finding import FindingRead
-from app.scanners.utils import normalize_target
+from app.scanners.utils import TargetRejected, normalize_target
 from app.engines.diff import diff_findings
 from app.tasks.scan_tasks import run_scan
 
@@ -117,6 +120,27 @@ async def get_dashboard_stats(db: AsyncSession = Depends(get_db)):
     }
 
 
+DNS_TIMEOUT_SECONDS = 10
+
+
+async def resolve_target(target: str) -> None:
+    """Resolve the target's name and refuse it if any address is blocked, in a worker
+    thread so a slow resolver never stalls the event loop, with a deadline. Raises the same
+    422 a body that failed validation gets (audit N-8)."""
+    try:
+        await asyncio.wait_for(asyncio.to_thread(validate_scan_target, target), DNS_TIMEOUT_SECONDS)
+    except TimeoutError:
+        message = f"Could not resolve target hostname: {target} (no answer in {DNS_TIMEOUT_SECONDS}s)"
+    except TargetRejected as e:
+        message = str(e)
+    else:
+        return
+    raise RequestValidationError([{
+        "type": "value_error", "loc": ("body", "target"), "msg": f"Value error, {message}",
+        "input": target, "ctx": {"error": message},
+    }])
+
+
 @router.post("/", response_model=ScanRead)
 @limiter.limit(_scan_rate_limit)
 async def create_scan(request: Request, scan_in: ScanCreate, db: AsyncSession = Depends(get_db)):
@@ -132,7 +156,10 @@ async def create_scan(request: Request, scan_in: ScanCreate, db: AsyncSession = 
         )
 
     # scan_in.target is already normalized by the ScanCreate validator, so this
-    # is a plain equality check — no need to re-normalize here.
+    # is a plain equality check — no need to re-normalize here. Its DNS check
+    # happens here, off the event loop; a duplicate of an in-flight or recent
+    # scan is answered without one only after the target passed it.
+    await resolve_target(scan_in.target)
 
     # Check for an already in-flight scan of this target to avoid duplicating
     # active work, regardless of force_rescan.
