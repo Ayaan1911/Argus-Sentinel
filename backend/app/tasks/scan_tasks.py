@@ -2,14 +2,17 @@ import asyncio
 import logging
 import urllib.parse
 import socket
+import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from celery import Celery
+from celery.signals import worker_init
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.config import settings
+from app.egress_selftest import EgressGuardBroken, verify_egress_guard
 from app.schemas.scan import validate_scan_target
 from app.scanners.utils import TargetRejected, blocked_address
 from app.models.scan import Scan
@@ -45,6 +48,26 @@ celery_app.conf.beat_schedule = {
 }
 
 DEMO_SCAN_RETENTION = timedelta(hours=24)
+STARTUP_ATTEMPTS = 30
+STARTUP_WAIT = 2.0
+
+
+@worker_init.connect
+def _verify_guard_at_startup(**_):
+    """A worker that finds its firewall missing does not start (audit N-11). It
+    waits up to a minute first: when the guard restarts, the worker starts in its
+    new namespace a moment before the guard has loaded the rules. Docker restarts
+    a worker that gave up (restart: on-failure) once the guard is healthy."""
+    for attempt in range(STARTUP_ATTEMPTS):
+        try:
+            verify_egress_guard()
+            return
+        except EgressGuardBroken as e:
+            logger.warning("%s (attempt %d of %d)", e, attempt + 1, STARTUP_ATTEMPTS)
+            if attempt + 1 == STARTUP_ATTEMPTS:
+                logger.critical("%s", e)
+                raise SystemExit(1) from e
+            time.sleep(STARTUP_WAIT)
 
 
 def _in_scope_name(host: str, root: str) -> bool:
@@ -191,6 +214,16 @@ def run_scan(scan_id: str, target: str, audience: str):
         scan = db.query(Scan).filter(Scan.id == scan_id).first()
         if not scan:
             logger.error(f"Scan {scan_id} not found")
+            return
+
+        # Before anything is sent anywhere: is the firewall really in effect?
+        try:
+            verify_egress_guard()
+        except EgressGuardBroken as e:
+            logger.error("Scan %s refused: %s", scan_id, e)
+            scan.stage_status = {"firewall": {"status": "failed", "detail": str(e)}}
+            scan.status = "failed"
+            db.commit()
             return
 
         scan.status = "running"

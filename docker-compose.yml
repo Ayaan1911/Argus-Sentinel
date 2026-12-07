@@ -124,6 +124,10 @@ services:
     # so everything it connects to passes the guard's firewall, which it holds
     # no capability to change (AS-3).
     network_mode: service:egress-guard
+    # The worker checks at startup (waiting up to a minute) that the guard's rules are
+    # in effect and exits if not (backend/app/egress_selftest.py); Docker starts it
+    # again, so it comes up on its own once the guard is healthy.
+    restart: on-failure
     # Unprivileged user, every capability dropped except NET_RAW, which nmap
     # needs for SYN scans (granted to the nmap binary as a file capability in
     # backend/Dockerfile; NET_ADMIN was tested and is not needed). Without

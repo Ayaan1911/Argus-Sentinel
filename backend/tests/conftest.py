@@ -33,6 +33,7 @@ from sqlalchemy.pool import NullPool
 
 os.environ.setdefault("API_KEY", "test-api-key-" + "a" * 40)
 os.environ.setdefault("ENVIRONMENT", "development")
+os.environ.setdefault("EGRESS_SELFTEST", "false")  # no guard outside Docker; test_egress_selftest.py turns it on
 os.environ.setdefault("ALLOWED_ORIGINS", "http://localhost:5173")
 # Long passwords: the API and worker refuse anything shorter (audit DI-3). The
 # throwaway Postgres below swaps in its own engines; these only satisfy the check.

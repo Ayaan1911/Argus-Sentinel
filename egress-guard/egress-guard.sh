@@ -13,10 +13,16 @@
 #     here and refreshed every EGRESS_REFRESH seconds;
 #   - everything else (the public internet) and Docker's DNS: allowed.
 #
-# The whole filter table is replaced atomically on every refresh. Policy is DROP
-# until the first load, so nothing leaves before the rules exist. The last rule
-# of the egress chain carries the comment "argus-egress-ready"; egress-check
-# (the healthcheck) looks for it, the policy and the full block list.
+# The whole filter table is replaced atomically on every refresh. The very first
+# thing this script does, before it resolves any name, is load a closed table
+# (policy DROP for IPv4 and IPv6 in all three chains, nothing allowed out but the
+# resolver on loopback), and it stays that way, retrying, for as long as the real
+# rules cannot be built. So a worker that shares this namespace while the guard is
+# unhealthy has no network. The last rule of the egress chain carries the comment
+# "argus-egress-ready"; egress-check (the healthcheck) looks for it, the policy and
+# the full block list. Between the container's creation and this script's first
+# line the namespace has Docker's default (open) policy; the worker's own startup
+# self-test (backend/app/egress_selftest.py) covers that gap.
 set -eu
 
 ALLOW="${EGRESS_ALLOW:?EGRESS_ALLOW is required}"
@@ -25,7 +31,7 @@ BLOCKED=/etc/egress-guard/blocked.txt
 STATE=/run/egress-guard.state
 READY="argus-egress-ready"
 
-log() { echo "egress-guard: $*"; }
+log() { echo "egress-guard: $*" >&2; }  # stderr: stdout is captured by $(ruleset)
 # The block list for family $1 (4 or 6): IPv6 entries are the ones with a colon.
 cidrs() {
   if [ "$1" = 4 ]; then grep -v '^#' "$BLOCKED" | grep -v : || true
@@ -48,6 +54,20 @@ local_nets() {
     ip -6 route show | awk '$1 ~ /\// && $1 !~ /^fe80/ && $1 != "default"{print $1}'
     ip -6 route show default | awk '{for(i=1;i<NF;i++) if($i=="via") print $(i+1)"/128"}'
   fi
+}
+
+# The closed table for family $1: policy DROP everywhere, replies and loopback in,
+# and (IPv4) only Docker's embedded resolver out so this script can resolve names.
+closed() {
+  echo "*filter"
+  echo ":INPUT DROP [0:0]"; echo ":FORWARD DROP [0:0]"; echo ":OUTPUT DROP [0:0]"
+  echo "-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+  echo "-A INPUT -i lo -j ACCEPT"
+  if [ "$1" = 4 ]; then
+    echo "-A OUTPUT -o lo -d 127.0.0.11 -j ACCEPT"
+    echo "-A OUTPUT -o lo -s 127.0.0.11 -j ACCEPT"   # the resolver's answers
+  fi
+  echo "COMMIT"
 }
 
 # Print the iptables-restore script for family $1. Fails (non-zero) if an
@@ -91,6 +111,9 @@ apply() {
   return 0
 }
 
+# First action: close IPv4 completely. If this fails there is nothing safe to do.
+closed 4 | iptables-restore || { echo "egress-guard: cannot load the closed IPv4 table" >&2; exit 1; }
+
 # IPv6 rules are always loaded (::1 and the IPv6 metadata and ULA ranges are
 # blocked even when Docker gave the namespace no IPv6 address). They are only
 # skipped if ip6tables cannot run here AND the namespace has no IPv6 address
@@ -102,10 +125,14 @@ if ! ip6tables -S >/dev/null 2>&1 && ! grep -qv ' lo$' /proc/net/if_inet6 2>/dev
 fi
 echo "v6=$V6" > "$STATE"
 
+# Close IPv6 (decided above) before anything else can happen.
+[ "$V6" = on ] && { closed 6 | ip6tables-restore || { log "cannot load the closed IPv6 table"; exit 1; }; }
+
+# Stay closed (and unhealthy) until the real rules load; never open on failure.
 tries=0
 until apply; do
   tries=$((tries + 1))
-  [ "$tries" -ge 30 ] && { log "could not load the rules; exiting (the worker will not start)"; exit 1; }
+  [ $((tries % 30)) -eq 0 ] && log "still cannot load the rules after $tries tries; staying closed (the worker will not start)"
   sleep 1
 done
 log "rules loaded (ipv6=$V6); allowed: $ALLOW; refreshing every ${REFRESH}s"

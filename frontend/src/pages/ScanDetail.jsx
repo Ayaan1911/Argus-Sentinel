@@ -12,8 +12,8 @@ import SafeLink from '../components/SafeLink';
 
 const PAGE_SIZE = 50;
 const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
-const STAGE_ORDER = ['subfinder', 'httpx', 'nmap', 'nuclei'];
-const STAGE_LABELS = { subfinder: 'Subfinder', httpx: 'Httpx', nmap: 'Nmap', nuclei: 'Nuclei' };
+const STAGE_ORDER = ['firewall', 'subfinder', 'httpx', 'nmap', 'nuclei'];
+const STAGE_LABELS = { firewall: 'Egress guard', subfinder: 'Subfinder', httpx: 'Httpx', nmap: 'Nmap', nuclei: 'Nuclei' };
 const STAGE_TYPE = { subfinder: 'subdomain', httpx: 'technology', nmap: 'port', nuclei: 'vulnerability' };
 
 // Why discovered hosts were held back from a scanner (scan_tasks._scope_reason).

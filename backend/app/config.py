@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     DEMO_MODE: bool = False
     DEMO_SCAN_DAILY_LIMIT: int = 500
 
+    # The worker checks before every scan that its egress firewall refuses
+    # loopback, the API and metadata addresses (egress_selftest.py). Turn off
+    # only for a worker run outside Docker, which has no firewall.
+    EGRESS_SELFTEST: bool = True
+
     # /docs, /redoc and /openapi.json list every operation without a key, so
     # they are off unless this is set. A str on purpose: a bool field would
     # refuse to start on a typo, and the typo should simply mean "off".
